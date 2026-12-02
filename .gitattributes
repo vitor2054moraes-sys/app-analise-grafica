@@ -1,0 +1,9 @@
+# fins de linha consistentes no repositório (LF); scripts do Windows em CRLF
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.zip binary
+*.pkl binary
+*.xlsx binary

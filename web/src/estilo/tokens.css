@@ -1,0 +1,103 @@
+/* Tokens visuais — paleta validada pela skill dataviz (ver analisegrafica/relatorio/tema.py).
+   Regras: compra/venda = polaridade azul/vermelho (nunca verde/vermelho de status);
+   texto sempre nas tintas de texto; status (bom/alerta/crítico) só com ícone + rótulo.
+   --marca = o azul do logo, usado nas SELEÇÕES (abas, chips, botão principal); um passo mais
+   fundo que --compra no claro para o texto branco passar de 4,5:1 (pedido do usuário, 16/11/2026).
+   --alta/--baixa = verde/vermelho SÓ da aba Valor de mercado (pedido do usuário); par validado para
+   daltonismo (ΔE ≥ 6 com ▲/▼ e sinal como codificação extra) no claro e no escuro. */
+:root {
+  color-scheme: light;
+  --pagina: #f9f9f7;
+  --superficie: #fcfcfb;
+  --superficie-2: #f3f2ee;
+  --tinta: #0b0b0b;
+  --tinta-2: #52514e;
+  --apagado: #6b6a65;   /* era #898781 (≈3,5:1); agora ≈5,3:1 — revisão ECC, sessão 22 */
+  --grade: #e1e0d9;
+  --eixo: #c3c2b7;
+  --borda: #e1e0d9;
+  --compra: #2a78d6;
+  --venda: #e34948;
+  --neutro: #f0efec;
+  --serie-2: #eb6834;
+  --serie-3: #1baf7a;
+  --serie-4: #eda100;
+  --bom: #0ca30c;
+  --alerta: #fab219;
+  --serio: #ec835a;
+  --critico: #d03b3b;
+  --foco: #2470cc;
+  --marca: #2470cc;
+  --marca-sobre: #ffffff;
+  --alta: #178a43;
+  --baixa: #e34948;
+  /* sessão 24 (revisão ECC, 3.4): cor de TEXTO ≥ 4,5:1 nas superfícies; as de cima ficam para preenchimento */
+  --alta-texto: #127538;    /* 5,2:1 (o #178a43 dava 4,3) */
+  --baixa-texto: #c53635;   /* 4,7:1 (o #e34948 dava 3,5) */
+  --compra-texto: #2266bd;  /* 5,1:1 (o #2a78d6 dava 3,9) */
+  --venda-texto: #c53635;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
+  --raio: 12px;
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --pagina: #0d0d0d;
+    --superficie: #1a1a19;
+    --superficie-2: #222220;
+    --tinta: #f0efec;
+    --tinta-2: #c3c2b7;
+    --apagado: #93918b;   /* era #898781 (4,4:1 na superfície 2); agora 5,1:1 — sessão 24 */
+    --grade: #2c2c2a;
+    --eixo: #383835;
+    --borda: #2c2c2a;
+    --compra: #3987e5;
+    --venda: #e66767;
+    --neutro: #383835;
+    --serie-2: #d95926;
+    --serie-3: #199e70;
+    --serie-4: #c98500;
+    --foco: #3987e5;
+    --marca: #3987e5;
+    --marca-sobre: #0b0b0b;
+    --alta: #11773a;
+    --baixa: #e86060;
+    --alta-texto: #34a862;    /* 5,3:1 (o #11773a dava 2,8) */
+    --baixa-texto: #e86060;   /* 4,8:1 */
+    --compra-texto: #4f96eb;  /* 5,2:1 (o #3987e5 dava 4,4) */
+    --venda-texto: #e66767;   /* 4,9:1 */
+    --sombra: none;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pagina: #0d0d0d;
+  --superficie: #1a1a19;
+  --superficie-2: #222220;
+  --tinta: #f0efec;
+  --tinta-2: #c3c2b7;
+  --apagado: #93918b;   /* era #898781 (4,4:1 na superfície 2); agora 5,1:1 — sessão 24 */
+  --grade: #2c2c2a;
+  --eixo: #383835;
+  --borda: #2c2c2a;
+  --compra: #3987e5;
+  --venda: #e66767;
+  --neutro: #383835;
+  --serie-2: #d95926;
+  --serie-3: #199e70;
+  --serie-4: #c98500;
+  --foco: #3987e5;
+  --marca: #3987e5;
+  --marca-sobre: #0b0b0b;
+  --alta: #11773a;
+  --baixa: #e86060;
+  --alta-texto: #34a862;
+  --baixa-texto: #e86060;
+  --compra-texto: #4f96eb;
+  --venda-texto: #e66767;
+  --sombra: none;
+}

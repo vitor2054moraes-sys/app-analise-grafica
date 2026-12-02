@@ -1,0 +1,47 @@
+# ============================================================
+#  Análise Gráfica — configuração
+#  (edite à vontade; todos os valores têm padrão no código)
+#  Foco: mercado dos EUA (decisão do usuário em 12/11/2026: B3 não é necessária)
+# ============================================================
+
+[geral]
+anos_historico = 5          # anos de candles diários usados para estatística
+horizonte_dias = 10         # janela (pregões) em que medimos se houve reversão
+atr_reversao = 1.5          # movimento contra a tendência, em ATRs, que conta como "reversão"
+atr_movimento = 3.0         # excursão (para cima OU para baixo), em ATRs, que conta como "movimento forte"
+pasta_saida = "saida"       # onde ficam os relatórios HTML
+pasta_bilhetes = "bilhetes/pregao"
+
+[lista]
+# usada pelo comando `varrer` (ranking de exaustão)
+tickers = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"]
+
+[universo]
+# papéis usados para CALIBRAR a estatística (taxas de acerto e modelo).
+# Quanto mais papéis (e setores), mais confiáveis os intervalos. O papel analisado entra sempre.
+tickers = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AMD", "NFLX", "INTC",
+           "JPM", "BAC", "V", "MA", "XOM", "CVX", "KO", "PG", "WMT", "HD",
+           "JNJ", "UNH", "PFE", "DIS", "BA"]
+
+[grandes_negocios]
+multiplo_volume = 4.0       # barra intraday com volume >= N x o esperado para aquele horário
+quantil_financeiro = 0.90   # ... e financeiro acima deste quantil das barras
+quantil_extremo = 0.995     # barras acima deste quantil entram sempre
+juntar_barras = 3           # barras sinalizadas separadas por até N barras viram um "episódio"
+
+[vpin]
+buckets_por_dia_1h = 8      # VPIN de longo prazo (barras de 60 min, ~2 anos)
+janela_buckets_1h = 40
+buckets_por_dia_5m = 50     # VPIN de alta resolução (barras de 5 min, ~60 dias)
+janela_buckets_5m = 50
+
+[noticias]
+dias = 120                  # quanto voltar no Google Notícias
+estimacao_dias = 120        # janela do modelo de mercado (estudo de evento)
+t_critico = 1.96            # |t| acima disso = notícia "interferiu"
+
+[nomes]
+# nome usado na busca de notícias quando o automático não for bom
+"GOOGL" = "Alphabet"
+"META" = "Meta Platforms"
+"BRK-B" = "Berkshire Hathaway"

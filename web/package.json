@@ -1,0 +1,28 @@
+{
+  "name": "analise-grafica-web",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "teste": "esbuild src/funcionalidades/carteira/posicoes_conta.ts --bundle --format=esm --outfile=testes/.gerado/posicoes_conta.mjs --log-level=warning && node testes/posicoes.test.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.62.0",
+    "dompurify": "3.4.17",
+    "lightweight-charts": "5.2.0",
+    "marked": "14.1.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.21"
+  }
+}

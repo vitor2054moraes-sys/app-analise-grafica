@@ -1,0 +1,33 @@
+# segredos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# dados e saídas regeneráveis
+dados_cache/
+saida/*.html
+saida/*.log
+.venv/
+
+# frontend
+web/node_modules/
+web/dist/
+
+# agenda (estado do usuário) e bilhetes gerados automaticamente
+/agenda/
+bilhetes/analise_grafica/
+saida/varredura_codigo.json
+
+# contas, sessões e auditoria do app (dados pessoais — LGPD): NUNCA no git
+/dados_app/
+
+# mapa do código do graphify (gerado; pode conter caminhos deste computador)
+graphify-out/
+
+# sessão 23: módulos compilados para os testes do frontend
+web/testes/.gerado/
