@@ -2,7 +2,7 @@
 // quando veio cada caso) e os MOVIMENTOS PARECIDOS em outros ativos, atrás do botão 📚 Referências.
 // Dataviz: desfecho com ícone + rótulo (sem verde/vermelho fora do Valor de mercado); mini gráficos com legenda e tabela.
 import { useState } from "react";
-import type { Analogos, CasoParecido, Estatistica, Figura, Padroes } from "../../api/tipos";
+import type { Analogos, CasoParecido, ContextoPeriodo, Estatistica, Figura, Padroes } from "../../api/tipos";
 import { pct } from "../../util/formato";
 
 const VIES = { alta: "de alta", baixa: "de baixa", neutro: "neutra" } as const;
@@ -219,8 +219,63 @@ function MovimentosParecidos({ a, carregando, erro }: { a: Analogos | undefined;
   );
 }
 
+// ------------------------------------------------------------------ contexto do período (sessão 35)
+const ESTADO_CTX: Record<string, string> = { rompido_baixo: "▼ rompeu para baixo", rompido_cima: "▲ rompeu para cima", em_formacao: "… em formação" };
+
+/** A figura GRANDE que atravessa o período, inclusive a que começou antes dele. Escolher uma desenha no gráfico
+ *  (tracejado longo, pontos C1, C2…) e abre o gráfico do 1º ponto dela até hoje. */
+function ContextoDoPeriodo({ c, sel, setSel }: { c: ContextoPeriodo | undefined; sel: number | null; setSel: (i: number | null) => void }) {
+  if (!c) return null;
+  const figs = c.figuras ?? [];
+  const f = sel != null ? figs[sel] : undefined;
+  const escala = c.limiar_atr != null ? `: topos e fundos de ${String(c.limiar_atr).replace(".", ",")} ATR` : "";
+  return (
+    <div style={{ marginTop: 4, marginBottom: 14 }}>
+      <h3 style={{ marginTop: 0, marginBottom: 4 }}>Contexto do período <span className="pequeno secundario">(escala maior{escala})</span></h3>
+      {!c.disponivel ? <p className="apagado pequeno">{c.motivo}</p> : !figs.length ? (
+        <p className="secundario pequeno">Nenhuma figura grande atravessa o período desde {c.inicio_periodo} (o preço não desenhou um molde
+          clássico nessa escala). A leitura de agora, abaixo, segue valendo.</p>
+      ) : (
+        <>
+          <div className="acoes" role="group" aria-label="Figuras do contexto do período" style={{ flexWrap: "wrap" }}>
+            {figs.map((x, i) => (
+              <button key={x.tipo + x.inicio} type="button" className="chip" aria-pressed={i === sel}
+                      onClick={() => setSel(i === sel ? null : i)}
+                      title={i === sel ? "Tirar do gráfico" : "Desenhar no gráfico (abre do 1º ponto até hoje)"}>
+                {x.nome} <span className="apagado">· desde {x.inicio}{x.comecou_antes ? " (antes do período)" : ""} · {ESTADO_CTX[x.status.estado]}</span>
+              </button>
+            ))}
+          </div>
+          {f ? (
+            <div className="grade-paineis" style={{ marginTop: 10 }}>
+              <div className="col-6">
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <strong>{f.nome}</strong>
+                  <span className="etiqueta-vies">Leitura clássica: {VIES[f.vies_classico]}</span>
+                </div>
+                <ul className="passos">{f.resumo.map((r) => <li key={r}>{r}</li>)}</ul>
+                <p className="pequeno secundario" style={{ marginTop: 6 }}>Proporção histórica: não medida nesta escala (figuras desse tamanho
+                  são poucas no histórico) — trate como a taxa-base.</p>
+              </div>
+              <div className="col-6">
+                <h3 style={{ marginTop: 0 }}>Como a figura foi construída</h3>
+                <ol className="passos">{f.construcao.map((x) => <li key={x}>{x}</li>)}</ol>
+              </div>
+            </div>
+          ) : (
+            <p className="secundario pequeno" style={{ marginTop: 8 }}>Escolha uma figura para desenhá-la no gráfico (tracejado longo, pontos C1, C2…).
+              {c.omitidas ? ` ${c.omitidas} figura(s) mais antiga(s) fora da lista.` : ""}</p>
+          )}
+          <p className="nota" style={{ marginTop: 8 }}>{c.nota}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function PainelAnalise(props: {
   p: Padroes | undefined; carregando: boolean; erro: unknown; sel: number; setSel: (i: number) => void;
+  selCtx: number | null; setSelCtx: (i: number | null) => void;
   analogos?: Analogos; carregandoAnalogos?: boolean; erroAnalogos?: unknown;
 }) {
   const { p } = props;
@@ -248,6 +303,8 @@ export function PainelAnalise(props: {
           </div>
         )}
       </header>
+      <ContextoDoPeriodo c={p.contexto} sel={props.selCtx} setSel={props.setSelCtx} />
+      <h3 style={{ marginTop: 0, marginBottom: 6 }}>Agora <span className="pequeno secundario">(últimos topos e fundos, escala fina)</span></h3>
       {fig ? <CartaoFigura f={fig} p={p} /> : (
         <p className="secundario">Nenhuma figura clássica reconhecida neste período. Os topos (T) e fundos (F) confirmados estão marcados no gráfico:
           ↑ = mais alto que o anterior, ↓ = mais baixo.</p>
@@ -258,6 +315,7 @@ export function PainelAnalise(props: {
         <span><i className="linha" style={{ background: "var(--apagado)" }} />estrutura T/F (↑ mais alto, ↓ mais baixo)</span>
         <span><i className="linha" style={{ background: "var(--compra)" }} />rompe ↑</span>
         <span><i className="linha" style={{ background: "var(--venda)" }} />rompe ↓</span>
+        <span><i className="linha tracejada-longa" />contexto do período (pontos C1, C2…)</span>
       </div>
       <MovimentosParecidos a={props.analogos} carregando={!!props.carregandoAnalogos} erro={props.erroAnalogos} />
       <p className="nota">

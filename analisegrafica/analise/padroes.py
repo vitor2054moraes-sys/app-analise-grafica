@@ -22,10 +22,23 @@ Como funciona (sem olhar o futuro — princípio 1 do projeto)
 O "viés clássico" (ex.: cunha ascendente = de baixa) é a leitura dos livros de
 análise técnica, mostrada ao lado do número medido para comparação. O "alvo
 clássico" (medida da figura) é desenhado como referência, não é validado.
+
+CONTEXTO DO PERÍODO (sessão 35, pedido do usuário)
+--------------------------------------------------
+A leitura acima olha os últimos topos/fundos: é o que se forma AGORA, na escala fina. O contexto é a figura GRANDE que
+atravessa o período (ex.: o ano inteiro), inclusive a que começou ANTES dele. Ver `contexto`:
+- o mesmo molde, numa escala maior (`Escala`): tolerâncias × fator, figuras do tamanho do período, sem bandeiras;
+- a escala sai do próprio período: a menor em que sobram até 4 topos/fundos dentro dele (a figura de 4–5 pontos tem
+  então o tamanho do período e pega o que veio antes);
+- as barras de ANTES do período entram (um período a mais), senão a figura que já vinha se formando fica cortada;
+- é uma leitura em RETROSPECTO: o rompimento conta do último ponto da figura, e a data em que ela ficou reconhecível
+  (o último ponto confirmado) aparece ao lado. Numa escala grande, isso pode ser DEPOIS do rompimento.
+- Sem proporção histórica nesta escala (figuras desse tamanho são poucas para medir): a tela diz isso.
 """
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -68,6 +81,19 @@ VIES_CLASSICO = {
 # período do gráfico -> escala de calibração
 ESCALA_DO_PERIODO = {"1d": "intraday", "1s": "intraday", "1m": "intraday", "6m": "diario", "1a": "diario",
                      "5a": "semanal", "10a": "semanal"}
+
+
+@dataclass(frozen=True)
+class Escala:
+    """Tolerâncias do molde. A escala fina (padrão) é a da leitura de agora; a do contexto é um "zoom out": o ATR das
+    tolerâncias vezes `fator`, figuras entre `barras_min` e `barras_max` barras e sem bandeiras (figuras curtas)."""
+    fator: float = 1.0
+    barras_min: int = 10
+    barras_max: int = 150
+    bandeiras: bool = True
+
+
+ESCALA_FINA = Escala()
 
 
 @dataclass(frozen=True)
@@ -137,11 +163,19 @@ def _valor(linha: tuple[float, float], i: float) -> float:
 
 
 # ------------------------------------------------------------------ moldes
-def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: np.ndarray, T: int) -> Deteccao | None:
-    """Tenta reconhecer uma figura usando SÓ os pivôs confirmados até T."""
-    A = a[T]
+def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: np.ndarray, T: int,
+                escala: Escala = ESCALA_FINA) -> Deteccao | None:
+    """Tenta reconhecer uma figura usando SÓ os pivôs confirmados até T (a 1ª que encaixa, na ordem dos moldes)."""
+    return next(candidatas(ps, c, h, l, a, T, escala), None)
+
+
+def candidatas(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: np.ndarray, T: int,
+               escala: Escala = ESCALA_FINA) -> Iterator[Deteccao]:
+    """TODAS as figuras que encaixam em T, na ordem dos moldes (o contexto usa todas: os mesmos pontos podem ser um topo
+    duplo E o fim de uma cunha maior)."""
+    A = a[T] * escala.fator
     if len(ps) < 3 or not np.isfinite(A) or A <= 0:
-        return None
+        return
 
     # 1) OCO / OCO invertido — 5 pivôs
     if len(ps) >= 5:
@@ -152,13 +186,13 @@ def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: 
             if (cab.preco > max(e1.preco, e2.preco) + 0.5 * A and abs(e1.preco - e2.preco) <= 1.0 * A
                     and min(e1.preco, e2.preco) > max(n1.preco, n2.preco) + 0.5 * A):
                 pescoco = _reta([n1, n2])[:2]
-                return Deteccao("oco", T, p, {"pescoço": pescoco}, cab.preco - _valor(pescoco, cab.i), {})
+                yield Deteccao("oco", T, p, {"pescoço": pescoco}, cab.preco - _valor(pescoco, cab.i), {})
         if tipos == "LHLHL":
             e1, n1, cab, n2, e2 = p
             if (cab.preco < min(e1.preco, e2.preco) - 0.5 * A and abs(e1.preco - e2.preco) <= 1.0 * A
                     and max(e1.preco, e2.preco) < min(n1.preco, n2.preco) - 0.5 * A):
                 pescoco = _reta([n1, n2])[:2]
-                return Deteccao("oco_invertido", T, p, {"pescoço": pescoco}, _valor(pescoco, cab.i) - cab.preco, {})
+                yield Deteccao("oco_invertido", T, p, {"pescoço": pescoco}, _valor(pescoco, cab.i) - cab.preco, {})
 
     # 2) topo / fundo duplo — 3 pivôs
     p = ps[-3:]
@@ -166,13 +200,13 @@ def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: 
     if tipos == "HLH":
         t1, vale, t2 = p
         if abs(t1.preco - t2.preco) <= 0.5 * A and t2.i - t1.i >= 6 and min(t1.preco, t2.preco) - vale.preco >= 2 * A:
-            return Deteccao("topo_duplo", T, p, {"pescoço": (0.0, vale.preco), "resistência": (0.0, max(t1.preco, t2.preco))},
-                            max(t1.preco, t2.preco) - vale.preco, {})
+            yield Deteccao("topo_duplo", T, p, {"pescoço": (0.0, vale.preco), "resistência": (0.0, max(t1.preco, t2.preco))},
+                           max(t1.preco, t2.preco) - vale.preco, {})
     if tipos == "LHL":
         f1, pico, f2 = p
         if abs(f1.preco - f2.preco) <= 0.5 * A and f2.i - f1.i >= 6 and pico.preco - max(f1.preco, f2.preco) >= 2 * A:
-            return Deteccao("fundo_duplo", T, p, {"pescoço": (0.0, pico.preco), "suporte": (0.0, min(f1.preco, f2.preco))},
-                            pico.preco - min(f1.preco, f2.preco), {})
+            yield Deteccao("fundo_duplo", T, p, {"pescoço": (0.0, pico.preco), "suporte": (0.0, min(f1.preco, f2.preco))},
+                           pico.preco - min(f1.preco, f2.preco), {})
 
     # 3) figuras de linhas — últimos 5 (ou 4) pivôs
     for m in (5, 4):
@@ -189,7 +223,7 @@ def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: 
             continue
         i0 = p[0].i
         L = T - i0
-        if L < 10 or L > 150:
+        if L < escala.barras_min or L > escala.barras_max:
             continue
         sup, inf = (mu, bu), (ml, bl)
         w0, w1 = _valor(sup, i0) - _valor(inf, i0), _valor(sup, T) - _valor(inf, T)
@@ -223,16 +257,15 @@ def classificar(ps: list[Pivo], c: np.ndarray, h: np.ndarray, l: np.ndarray, a: 
                 tipo = "canal_alta"
             elif du < -plano and dl < -plano:
                 tipo = "canal_baixa"
-            if L <= 30 and mastro > 0 and tipo in ("retangulo", "canal_baixa"):
+            if escala.bandeiras and L <= 30 and mastro > 0 and tipo in ("retangulo", "canal_baixa"):
                 tipo = "bandeira_alta"
-            elif L <= 30 and mastro < 0 and tipo in ("retangulo", "canal_alta"):
+            elif escala.bandeiras and L <= 30 and mastro < 0 and tipo in ("retangulo", "canal_alta"):
                 tipo = "bandeira_baixa"
         elif du > plano and dl < -plano:
             tipo = "alargamento"
         if tipo:
-            return Deteccao(tipo, T, p, {"superior": sup, "inferior": inf}, w0,
-                            {"du_atr": du, "dl_atr": dl, "razao_largura": razao})
-    return None
+            yield Deteccao(tipo, T, p, {"superior": sup, "inferior": inf}, w0,
+                           {"du_atr": du, "dl_atr": dl, "razao_largura": razao})
 
 
 def _mastro(c: np.ndarray, i0: int, A: float, barras: int = 12, minimo_atr: float = 4.0) -> int:
@@ -426,10 +459,11 @@ def estrutura(ps: list[Pivo], idx: pd.DatetimeIndex, intraday: bool) -> dict:
     return {"pivos": rotulos, "veredito": veredito}
 
 
-def _status(d: Deteccao, c: np.ndarray, a: np.ndarray, idx: pd.DatetimeIndex, intraday: bool) -> dict:
-    """O que aconteceu DEPOIS da detecção até a última barra."""
+def _status(d: Deteccao, c: np.ndarray, a: np.ndarray, idx: pd.DatetimeIndex, intraday: bool,
+            desde: int | None = None, fator: float = 1.0) -> dict:
+    """O que aconteceu DEPOIS da detecção (ou de `desde`, no contexto: o último ponto da figura) até a última barra."""
     n = len(c)
-    A = a[d.T]
+    A = a[d.T] * fator
     cima_lin = d.linhas.get("superior") or d.linhas.get("resistência")
     baixo_lin = d.linhas.get("inferior") or d.linhas.get("suporte")
     if d.tipo in ("oco", "topo_duplo"):
@@ -438,28 +472,36 @@ def _status(d: Deteccao, c: np.ndarray, a: np.ndarray, idx: pd.DatetimeIndex, in
     elif d.tipo in ("oco_invertido", "fundo_duplo"):
         cima_lin = d.linhas["pescoço"]
         baixo_lin = (0.0, min(p.preco for p in d.pivos if p.tipo == "L"))
-    for k in range(d.T + 1, n):
+    for k in range((d.T if desde is None else desde) + 1, n):
         if cima_lin and c[k] > _valor(cima_lin, k) + 0.25 * A:
             return {"estado": "rompido_cima", "texto": f"Rompeu para CIMA em {_fmt_data(idx[k], intraday)}",
                     "barra": int(k)}
         if baixo_lin and c[k] < _valor(baixo_lin, k) - 0.25 * A:
             return {"estado": "rompido_baixo", "texto": f"Rompeu para BAIXO em {_fmt_data(idx[k], intraday)}",
                     "barra": int(k)}
+    def nivel(lin):    # a reta prolongada até hoje; abaixo de zero (megafone que se abre) não é um nível de preço
+        v = float(_valor(lin, n - 1)) if lin else None
+        return v if v is not None and v > 0 else None
     return {"estado": "em_formacao", "texto": "Em formação (preço ainda dentro da figura)", "barra": None,
-            "nivel_cima": float(_valor(cima_lin, n - 1)) if cima_lin else None,
-            "nivel_baixo": float(_valor(baixo_lin, n - 1)) if baixo_lin else None}
+            "nivel_cima": nivel(cima_lin), "nivel_baixo": nivel(baixo_lin)}
 
 
-def _geometria(d: Deteccao, df: pd.DataFrame, a: np.ndarray, intraday: bool) -> dict:
+def _geometria(d: Deteccao, df: pd.DataFrame, a: np.ndarray, intraday: bool, desde: int | None = None,
+               fator: float = 1.0) -> dict:
     idx = df.index
     c, v = df["close"].to_numpy(float), df["volume"].to_numpy(float)
     n = len(c)
-    st = _status(d, c, a, idx, intraday)
+    st = _status(d, c, a, idx, intraday, desde, fator)
     fim = st["barra"] if st["barra"] is not None else n - 1
     i0 = d.pivos[0].i
     linhas = []
     for nome, lin in d.linhas.items():
-        x0 = i0 if nome not in ("pescoço",) else min(p.i for p in d.pivos if p.tipo == ("L" if d.tipo in ("oco", "topo_duplo") else "H"))
+        if nome == "pescoço":
+            x0 = min(p.i for p in d.pivos if p.tipo == ("L" if d.tipo in ("oco", "topo_duplo") else "H"))
+        elif nome in ("superior", "inferior"):      # sessão 35: cada reta nasce no seu 1º toque (topo / fundo)
+            x0 = min(p.i for p in d.pivos if p.tipo == ("H" if nome == "superior" else "L"))
+        else:
+            x0 = i0
         linhas.append({"nome": nome, "de": {"tempo": _epoch(idx[x0]), "preco": float(_valor(lin, x0))},
                        "ate": {"tempo": _epoch(idx[fim]), "preco": float(_valor(lin, fim))}})
     pivos = [{"tempo": _epoch(idx[p.i]), "preco": p.preco, "tipo": p.tipo, "ordem": k + 1,
@@ -467,7 +509,7 @@ def _geometria(d: Deteccao, df: pd.DataFrame, a: np.ndarray, intraday: bool) -> 
     A = float(a[d.T])
     # ápice das figuras convergentes (em barras a partir da última)
     apice = None
-    if "superior" in d.linhas:
+    if "superior" in d.linhas and d.extra.get("razao_largura", 1.0) < 0.75:   # só nas que convergem
         (mu, bu), (ml, bl) = d.linhas["superior"], d.linhas["inferior"]
         if mu != ml:
             xa = (bl - bu) / (mu - ml)
@@ -487,8 +529,9 @@ def _geometria(d: Deteccao, df: pd.DataFrame, a: np.ndarray, intraday: bool) -> 
             return "subindo" if x > 0.6 else "caindo" if x < -0.6 else "horizontal"
         def atrs(x):
             return f"{x:+.1f}".replace(".", ",")
-        construcao.append(f"Linha de cima {sentido(d.extra['du_atr'])} ({atrs(d.extra['du_atr'])} ATR); "
-                          f"linha de baixo {sentido(d.extra['dl_atr'])} ({atrs(d.extra['dl_atr'])} ATR).")
+        # o molde mede as inclinações no ATR da escala (× fator); o texto mostra em ATR do ativo
+        construcao.append(f"Linha de cima {sentido(d.extra['du_atr'])} ({atrs(d.extra['du_atr'] * fator)} ATR); "
+                          f"linha de baixo {sentido(d.extra['dl_atr'])} ({atrs(d.extra['dl_atr'] * fator)} ATR).")
     if apice is not None:
         construcao.append(f"As linhas se encontram (ápice) em ~{apice} barras.")
     if var_vol is not None:
@@ -548,6 +591,86 @@ def analisar(df: pd.DataFrame, intraday: bool, calibracao: dict | None, max_figu
         "disponivel": True, "figuras": saida, "estrutura": estr,
         "calibracao": {k: (calibracao or {}).get(k) for k in ("taxa_base_sobe", "n_base", "n_series")},
         "metodo": {"limiar_zigzag_atr": LIMIAR_ZIGZAG, "barreira_atr": BARREIRA_ATR, "horizonte_barras": HORIZONTE},
+    }
+
+
+# ------------------------------------------------------------------ contexto do período (sessão 35)
+CONTEXTO_LIMIARES = (2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0)   # ATRs de reversão testados, do menor
+CONTEXTO_PIVOS_NO_PERIODO = 4   # a escala do contexto deixa até 4 topos/fundos dentro do período
+CONTEXTO_MAX_FIGURAS = 4
+NOTA_CONTEXTO = (
+    "Contexto = as figuras GRANDES que atravessam o período, inclusive as que começaram antes dele (o cálculo usa também "
+    "um período de barras anterior). A escala sai do próprio período: topos e fundos confirmados com {lim} ATR de "
+    "reversão, a menor em que sobram até {alvo} deles dentro do período. É uma leitura em retrospecto: o rompimento conta "
+    "do último ponto da figura, e 'reconhecível em' é a data em que esse ponto se confirmou (pode ser depois do "
+    "rompimento). Sem proporção histórica medida nesta escala: figuras desse tamanho são poucas no histórico para medir "
+    "— trate como a taxa-base. Não é recomendação."
+)
+
+
+def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras: int = CONTEXTO_MAX_FIGURAS) -> dict:
+    """Figuras GRANDES que atravessam o período `df.iloc[inicio:]`; `df` traz também as barras de ANTES do período.
+
+    Pedido do usuário (sessão 35): "de 3/12/25 a 3/12/26 na NVIDIA se formou uma cunha ascendente que virou para baixo,
+    mas ela já estava se formando desde antes" — a leitura de agora (últimos topos/fundos, escala fina) não enxerga isso.
+    """
+    n = len(df)
+    periodo = n - inicio
+    if periodo < 40 or n < 60:
+        return {"disponivel": False, "motivo": "poucas barras para ler o contexto do período (mínimo 40 no período)"}
+    h, l, c = (df[k].to_numpy(float) for k in ("high", "low", "close"))
+    a = atr(df)
+    # a escala: a menor em que o período fica com até CONTEXTO_PIVOS_NO_PERIODO topos/fundos (figura ~ do tamanho dele)
+    for lim in CONTEXTO_LIMIARES:
+        ps = zigzag(h, l, a, lim)
+        no_periodo = sum(p.i >= inicio for p in ps)
+        if no_periodo <= CONTEXTO_PIVOS_NO_PERIODO:
+            break
+    esc = Escala(fator=lim / LIMIAR_ZIGZAG, barras_min=max(10, periodo // 4), barras_max=2 * periodo, bandeiras=False)
+    # cada conjunto de pontos vale uma vez: a 1ª barra em que foi reconhecido (só com pivôs confirmados até ela)
+    primeiro: dict[tuple[int, ...], Deteccao] = {}
+    for T in sorted({p.c for p in ps} | {n - 1}):
+        for d in candidatas([p for p in ps if p.c <= T], c, h, l, a, T, esc):
+            primeiro.setdefault(tuple(p.i for p in d.pivos), d)
+    # a mesma figura com mais pontos (ou vista depois) substitui a versão menor do mesmo tipo; e uma figura feita só de
+    # pontos de outra maior (o topo duplo no fim de uma cunha) é detalhe dela: fica para a leitura de agora
+    escolhidas: list[Deteccao] = []
+    for d in sorted(primeiro.values(), key=lambda d: (len(d.pivos), d.T), reverse=True):
+        usados = {p.i for p in d.pivos}
+        if any((f.tipo == d.tipo and usados & {p.i for p in f.pivos}) or usados <= {p.i for p in f.pivos}
+               for f in escolhidas):
+            continue
+        escolhidas.append(d)
+    idx = df.index
+    figuras = []
+    for d in sorted(escolhidas, key=lambda d: d.pivos[0].i):
+        g = _geometria(d, df, a, intraday, desde=d.pivos[-1].i, fator=esc.fator)
+        fim = g["status"]["barra"] if g["status"]["barra"] is not None else n - 1
+        if fim < inicio:
+            continue                                  # acabou antes do período: não é contexto DELE
+        g.pop("barreira", None)                       # a barreira tripla é da escala fina (probabilidade)
+        i0 = d.pivos[0].i
+        g["comecou_antes"] = bool(i0 < inicio)
+        g["inicio"] = _fmt_data(idx[i0], intraday)
+        g["reconhecivel_em"] = _fmt_data(idx[d.T], intraday)
+        g["reconhecivel_tempo"] = _epoch(idx[d.T])
+        resumo = [f"Começou ANTES do período: o 1º ponto é de {g['inicio']}." if g["comecou_antes"]
+                  else f"Começou dentro do período, em {g['inicio']}."]
+        rompeu = g["status"]["barra"]
+        if rompeu is not None and rompeu < d.T:
+            resumo.append(f"{g['status']['texto']}, antes de a figura ficar reconhecível ({g['reconhecivel_em']}, "
+                          "quando o último ponto se confirmou): em retrospecto, não como sinal na hora.")
+        else:
+            resumo.append(f"Ficou reconhecível em {g['reconhecivel_em']} (quando o último ponto se confirmou).")
+            resumo.append(g["status"]["texto"] + ".")
+        g["resumo"] = resumo
+        figuras.append(g)
+    omitidas = max(0, len(figuras) - max_figuras)
+    return {
+        "disponivel": True, "figuras": figuras[omitidas:], "omitidas": omitidas,
+        "limiar_atr": lim, "pivos_no_periodo": int(no_periodo), "barras_antes": int(inicio),
+        "inicio_periodo": _fmt_data(idx[inicio], intraday), "inicio_tempo": _epoch(idx[inicio]),
+        "nota": NOTA_CONTEXTO.format(lim=f"{lim:g}".replace(".", ","), alvo=CONTEXTO_PIVOS_NO_PERIODO),
     }
 
 

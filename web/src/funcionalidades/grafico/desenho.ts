@@ -6,7 +6,7 @@ import {
   type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type SeriesType, type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import type { Figura, Padroes } from "../../api/tipos";
+import type { Figura, FiguraContexto, Padroes } from "../../api/tipos";
 
 export interface Cores {
   superficie: string; tinta: string; tinta2: string; apagado: string; grade: string; eixo: string;
@@ -68,7 +68,7 @@ export class Desenho {
     }));
   }
 
-  desenhar(p: Padroes, fig: Figura | undefined, c: Cores) {
+  desenhar(p: Padroes, fig: Figura | undefined, c: Cores, ctx?: FiguraContexto) {
     this.limpar();
     // 1) estrutura: zigue-zague dos topos e fundos confirmados
     const est = p.estrutura.pivos;
@@ -77,7 +77,7 @@ export class Desenho {
       "Topo mais alto": "T↑", "Topo mais baixo": "T↓", "Fundo mais alto": "F↑", "Fundo mais baixo": "F↓", Topo: "T", Fundo: "F",
     };
     const marcas: SeriesMarker<Time>[] = [];
-    const daFigura = new Set(fig?.pivos.map((x) => x.tempo) ?? []);
+    const daFigura = new Set([...(fig?.pivos ?? []), ...(ctx?.pivos ?? [])].map((x) => x.tempo));
     for (const x of est) {
       if (daFigura.has(x.tempo)) continue;
       marcas.push({ time: x.tempo as UTCTimestamp, position: x.tipo === "H" ? "aboveBar" : "belowBar",
@@ -102,6 +102,23 @@ export class Desenho {
         const alvo = fig.vies_classico === "baixa" || fig.status.estado === "rompido_baixo" ? fig.alvo_classico.baixo
           : fig.vies_classico === "alta" || fig.status.estado === "rompido_cima" ? fig.alvo_classico.cima : null;
         if (alvo != null && alvo > 0) this.nivel(alvo, c.apagado, "alvo clássico", LineStyle.SparseDotted);
+      }
+    }
+    // 3) o contexto do período (sessão 35): a figura grande, em tinta secundária, tracejado LONGO e pontos C1, C2…
+    //    (identidade pelo traço e pelo rótulo, não só pela cor — skill dataviz); e a marca do início do período
+    if (ctx) {
+      for (const l of ctx.linhas) {
+        this.linha([{ time: l.de.tempo, value: l.de.preco }, { time: l.ate.tempo, value: l.ate.preco }],
+          c.tinta2, 2, LineStyle.LargeDashed);
+      }
+      for (const x of ctx.pivos) {
+        marcas.push({ time: x.tempo as UTCTimestamp, position: x.tipo === "H" ? "aboveBar" : "belowBar",
+          color: c.tinta2, shape: "square", size: 1, text: `C${x.ordem}` });
+      }
+      const ini = p.contexto?.inicio_tempo;
+      if (ctx.comecou_antes && ini != null) {
+        marcas.push({ time: ini as UTCTimestamp, position: "belowBar", color: c.tinta2, shape: "arrowUp", size: 1,
+          text: "início do período" });
       }
     }
     marcas.sort((a, b) => (a.time as number) - (b.time as number));

@@ -78,6 +78,17 @@ def gerar(ticker: str, periodo: str, res: dict, anterior: dict | None, quando: d
             L.append(f"- {e.get('texto', '')}")
         L += [f"  {k + 1}. {c}" for k, c in enumerate(f["construcao"])]
 
+    # sessão 35: a figura GRANDE que atravessa o período (inclusive a que começou antes dele), em retrospecto
+    ctx = res.get("contexto") or {}
+    if ctx.get("disponivel"):
+        L += ["", "## Contexto do período (escala maior)"]
+        if not ctx.get("figuras"):
+            L.append(f"- Nenhuma figura grande atravessa o período desde {ctx.get('inicio_periodo', '—')}.")
+        for f in ctx.get("figuras") or []:
+            L.append(f"- **{f['nome']}** ({_ESTADO[f['status']['estado']]}, leitura clássica {_VIES[f['vies_classico']]}): "
+                     + " ".join(f["resumo"]))
+        L.append(f"- _{ctx.get('nota', '')}_")
+
     L += ["", "## O que mudou desde a última análise"] + [f"- {m}" for m in _mudancas(ass, anterior)]
 
     L += ["", "## O que observar (próximos passos)"]

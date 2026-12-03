@@ -788,7 +788,38 @@ def padroes(texto: str, periodo: str) -> dict:
     if escala == "intraday" and periodo != "1m":
         res["aviso_escala"] = ("Probabilidades calibradas em barras de 60 min (o gráfico está em "
                                f"{precos.BARRAS_GRAFICO[periodo][0]}): use como referência aproximada.")
+    if res.get("disponivel"):
+        res["contexto"] = contexto_do_periodo(a, periodo, df)
     return limpo(res)
+
+
+# sessão 35: o tempo gráfico de cada período com histórico ANTES dele (intraday: o Yahoo guarda pouco para trás)
+INTERVALO_CONTEXTO = {"6m": "1d", "1a": "1d", "5a": "1wk", "10a": "1wk"}
+
+
+def contexto_do_periodo(a: Ativo, periodo: str, df: pd.DataFrame) -> dict:
+    """A figura GRANDE que atravessa o período, com um período de barras ANTES dele (pedido do usuário, sessão 35).
+
+    Usa as MESMAS barras do gráfico completo (`_historico`): os pontos de antes do período caem em barras que o gráfico
+    mostra. Falha isolada: sem histórico, o contexto vira aviso e o resto da análise segue.
+    """
+    intervalo = INTERVALO_CONTEXTO.get(periodo)
+    if intervalo is None:
+        return {"disponivel": False, "motivo": "O contexto do período existe nos períodos de 6 meses a 10 anos (diário e "
+                                               "semanal): no intraday a fonte guarda pouco histórico para trás."}
+    try:
+        hist = _historico(a.ticker, intervalo)
+    except Exception:  # noqa: BLE001 — fonte fora: aviso só neste bloco
+        hist = None
+    if hist is None or hist.empty or df is None or df.empty:
+        return {"disponivel": False, "motivo": "histórico anterior ao período indisponível agora; tente de novo em instantes"}
+    hist = hist.loc[:df.index[-1]]                       # termina onde o período termina
+    pos = int(hist.index.searchsorted(df.index[0]))      # 1ª barra do período no histórico
+    if pos >= len(hist):
+        return {"disponivel": False, "motivo": "o histórico não cobre o período"}
+    barras_periodo = len(hist) - pos
+    corte = max(0, pos - barras_periodo)                 # um período a mais, para trás
+    return an_padroes.contexto(hist.iloc[corte:], pos - corte, intraday=False)
 
 
 # ------------------------------------------------------------------ movimentos parecidos (sessão 19)

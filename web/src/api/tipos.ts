@@ -288,8 +288,17 @@ export interface Figura {
   alvo_classico: { cima: number; baixo: number } | null; construcao: string[];
   barreira: { cima: number; baixo: number }; estatistica: Estatistica;
 }
+// Contexto do período (sessão 35): a figura GRANDE que atravessa o período, inclusive a que começou antes dele.
+// Leitura em retrospecto, sem proporção histórica (figuras desse tamanho são poucas para medir).
+export interface FiguraContexto extends Omit<Figura, "estatistica" | "barreira"> {
+  comecou_antes: boolean; inicio: string; reconhecivel_em: string; reconhecivel_tempo: number; resumo: string[];
+}
+export interface ContextoPeriodo {
+  disponivel: boolean; motivo?: string; figuras?: FiguraContexto[]; omitidas?: number; limiar_atr?: number;
+  pivos_no_periodo?: number; barras_antes?: number; inicio_periodo?: string; inicio_tempo?: number; nota?: string;
+}
 export interface Padroes {
-  disponivel: boolean; motivo?: string; figuras: Figura[];
+  disponivel: boolean; motivo?: string; figuras: Figura[]; contexto?: ContextoPeriodo;
   estrutura: { pivos: { tempo: number; preco: number; tipo: "H" | "L"; rotulo: string; data: string }[]; veredito: string };
   calibracao: { taxa_base_sobe: number | null; n_base: number | null; n_series: number | null };
   metodo: { limiar_zigzag_atr: number; barreira_atr: number; horizonte_barras: number };

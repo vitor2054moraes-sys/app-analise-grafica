@@ -691,6 +691,54 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 - **Fora:** Valor de mercado (câmbio não tem), cotação PTAX do Banco Central, conversão da carteira para uma moeda,
   câmbio turismo.
 
+### ADR-38 — Contexto do período na análise gráfica (03/12/2026)
+- **Pedido:** "coloque a função de analisar o período do ano como um contexto; digamos 3/12/25 a 3/12/26 na NVIDIA se
+  formou uma cunha ascendente que virou para baixo, mas ela já estava se formando desde antes".
+- **O porquê:**
+  - a leitura de agora olha só os ÚLTIMOS topos e fundos (8 pivôs), na escala fina (1,5 ATR);
+  - ela só recebe as barras do período;
+  - a cunha do ano (topos 211/236/243, fundos 164/189, 1º ponto em 29/10/25, uns 240 pregões) não cabia em nenhuma dessas
+    três coisas.
+- **Decisão:** uma segunda leitura, o CONTEXTO, ao lado da de agora (`padroes.contexto`, `servicos.contexto_do_periodo`):
+  - **o mesmo molde, noutra escala:**
+    - `Escala` multiplica o ATR de todas as tolerâncias (um "zoom out");
+    - figuras de 1/4 a 2× o período;
+    - sem bandeiras (figura curta por definição);
+    - a escala fina é a de sempre (`ESCALA_FINA`; `classificar` = 1ª de `candidatas`), então a leitura de agora e a
+      calibração não mudam;
+  - **a escala sai do próprio período:**
+    - é o menor limiar da grade (2 a 8 ATR) em que sobram até 4 topos e fundos dentro do período, porque aí a figura de
+      4–5 pontos tem o tamanho dele e pega o que veio antes;
+    - um número fixo ajustado à NVIDIA seria sobreajuste;
+    - conferido em NVDA, SPY, AAPL, MSFT, BTC e PETR4 (1 ano) e no semanal de 5 anos;
+  - **as barras de antes:**
+    - um período a mais, das MESMAS barras do gráfico completo (`_historico`), para os pontos caírem em barras que o gráfico
+      mostra;
+    - 6m/1a no diário, 5a/10a no semanal;
+    - o intraday fica fora, porque a fonte guarda pouco para trás;
+  - **todas as candidatas:**
+    - em cada pivô confirmado, todas as figuras que encaixam, e não só a 1ª. Os mesmos pontos podem ser um topo duplo E o
+      fim de uma cunha maior;
+    - cada conjunto de pontos vale da 1ª barra em que foi reconhecível;
+    - a figura feita só de pontos de outra maior é detalhe e fica de fora.
+- **Princípio 1 (nada de olhar o futuro):**
+  - o reconhecimento só usa pivôs confirmados até a barra (o teste corta a série);
+  - o rompimento conta do ÚLTIMO ponto da figura: é uma leitura em RETROSPECTO, e a tela diz isso;
+  - "reconhecível em" mostra quando o último ponto se confirmou. Numa escala grande, isso pode ser depois do rompimento,
+    e a tela escreve "em retrospecto, não como sinal na hora".
+- **Princípio 2:**
+  - sem proporção histórica nesta escala: figuras desse tamanho são poucas no histórico (uma a três por ativo por ano);
+  - a tela diz "não medida — trate como a taxa-base".
+- **Tela:**
+  - bloco "Contexto do período" acima de "Agora";
+  - a figura escolhida aparece tracejada (traço longo), com pontos C1, C2… na tinta secundária e a marca "início do
+    período"; o gráfico abre do 1º ponto até hoje;
+  - o bilhete da Agenda ganhou a mesma seção.
+- **Junto:**
+  - cada reta nasce no seu 1º toque;
+  - o ápice só aparece em figura que converge;
+  - nível de rompimento negativo (megafone aberto) não é mostrado.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -718,6 +766,7 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | alertas por e-mail (quem recebe, texto, fila, espera após falha) | `analisegrafica/alertas_email.py`; gatilhos: `api/servicos_alertas.Avaliador._laco` e `__main__._alertas_com_o_app_fechado` |
 | a escolha de cada pessoa (ligar, tipos, código, limites) | `analisegrafica/acesso/preferencias_email.py`; rotas `/api/conta/alertas-email*`; tela `alertas/EmailAlertas.tsx` |
 | alerta de preço-alvo (quando conta, uma vez, religar) | `analise/alertas_media.alvo_atingido`, `acesso/alertas.criar_preco/disparar_preco`, `api/servicos_alertas._avaliar_preco`; tela `FormPreco` em `alertas/AlertasMedia.tsx` |
+| regras do contexto do período (escala, quantos pontos, tamanho) | `analisegrafica/analise/padroes.py` → `CONTEXTO_LIMIARES`, `CONTEXTO_PIVOS_NO_PERIODO`, `CONTEXTO_MAX_FIGURAS` e a `Escala` em `contexto()`; períodos com contexto em `servicos.INTERVALO_CONTEXTO` |
 | regras dos movimentos parecidos | `analisegrafica/analise/analogos.py` → `JANELA`, `K`, `MAX_POR_SEMANA`, `N_VALIDACAO`, `AUC_MIN` (mude `VERSAO` para refazer a validação); ativos extras em `servicos.EXTRA_ANALOGOS` |
 | uma condição pronta do relatório | `analisegrafica/analise/relatorio_carteira.CONDICOES` (+ `PADRAO`) e `PRONTAS` em `RelatorioCarteira.tsx` |
 | um novo tipo de alerta da carteira | `acesso/alertas.py` (`TIPOS`, `COMO`, `validar`) + `api/servicos_alertas._medir` + textos em `AlertasMedia.tsx` (`FRASE`, `CURTO`) |

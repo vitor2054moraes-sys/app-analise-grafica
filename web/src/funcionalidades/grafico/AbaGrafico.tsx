@@ -166,6 +166,7 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
   const [replay, setReplay] = useState<Replay | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
   const [sel, setSel] = useState(0);
+  const [selCtx, setSelCtx] = useState<number | null>(null);   // figura do contexto do período desenhada (sessão 35)
   const [agendar, setAgendar] = useState(false);
 
   // período, análise, comparação e inversão na URL: a tela pode ser salva/compartilhada
@@ -391,8 +392,19 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
   useEffect(() => {
     if (!desenho.current || !cores) return;
     if (!analise || replay || !pd.data?.disponivel) { desenho.current.limpar(); return; }
-    desenho.current.desenhar(pd.data, pd.data.figuras[sel], cores);
-  }, [analise, replay, pd.data, sel, cores, d, versao]);
+    const ctx = selCtx != null ? pd.data.contexto?.figuras?.[selCtx] : undefined;
+    desenho.current.desenhar(pd.data, pd.data.figuras[sel], cores, ctx);
+  }, [analise, replay, pd.data, sel, selCtx, cores, d, versao]);
+
+  // ao escolher uma figura do contexto, o gráfico abre do 1º ponto dela até a última barra (ela pode começar antes do período)
+  useEffect(() => {
+    const ch = chart.current;
+    const ctx = selCtx != null ? pd.data?.contexto?.figuras?.[selCtx] : undefined;
+    if (!ch || !ctx || !mostradas.length) return;
+    const de = ctx.pivos[0].tempo, ate = mostradas[mostradas.length - 1].time;
+    const folga = Math.max(86_400, (ate - de) * 0.05);
+    ch.timeScale().setVisibleRange({ from: (de - folga) as UTCTimestamp, to: ate as UTCTimestamp });
+  }, [selCtx]);   // só quando a escolha muda (rolar depois é livre)
 
   // perfil de volume da parte VISÍVEL: recalcula ao rolar/aproximar
   useEffect(() => {
@@ -556,7 +568,7 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
     return () => window.removeEventListener("keydown", tecla);
   });
 
-  useEffect(() => setSel(0), [ticker, intervalo]);
+  useEffect(() => { setSel(0); setSelCtx(null); }, [ticker, intervalo]);
   useEffect(() => { setReplay(null); setEscolhendo(false); setPendente(null); }, [intervalo]);
 
   const escolherJanela = (j: Janela) => {
@@ -667,6 +679,7 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
       {com && <PainelComparacao ticker={ticker.toUpperCase()} q={cmp} fechar={() => setCom(null)} />}
 
       {analise && !replay && <PainelAnalise p={pd.data} carregando={pd.isLoading} erro={pd.error} sel={sel} setSel={setSel}
+                                            selCtx={selCtx} setSelCtx={setSelCtx}
                                             analogos={ana.data} carregandoAnalogos={ana.isLoading} erroAnalogos={ana.error} />}
 
       {podeAgendar && agendar && (

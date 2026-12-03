@@ -117,6 +117,8 @@ table.dados tr:hover td { background: var(--superficie-2); }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .legenda i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .legenda i.linha { height: 2px; width: 14px; border-radius: 1px; }
+/* sessão 35: contexto do período = tracejado longo na tinta secundária (identidade pelo traço, não só pela cor) */
+.legenda i.linha.tracejada-longa { background: none; height: 0; border-top: 2px dashed var(--tinta-2); width: 18px; border-radius: 0; }
 .dica {
   position: fixed; z-index: 50; pointer-events: none; background: var(--superficie); color: var(--tinta);
   border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; font-size: 12px;
