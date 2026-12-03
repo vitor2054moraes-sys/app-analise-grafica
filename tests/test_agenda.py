@@ -1,4 +1,5 @@
 """Agenda da análise gráfica (sessão 04): calendário, execução, bilhete e API. Sem internet."""
+import sys
 from datetime import datetime
 
 import pytest
@@ -189,6 +190,7 @@ def test_migra_a_agenda_da_pasta_do_projeto(pasta, tmp_path, monkeypatch):
     assert agenda.migrar_pasta_antiga(antiga) is False
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="a tarefa agendada é do Windows (no Linux: cron/systemd)")
 def test_powershell_pelo_caminho_absoluto_e_aspas_tipograficas():
     assert agenda_windows._powershell().lower().endswith(r"system32\windowspowershell\v1.0\powershell.exe")
     assert agenda_windows._q("O’Brien's") == "'O’’Brien''s'"
