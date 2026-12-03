@@ -172,6 +172,22 @@ function Bloco13F({ inst }: { inst: Institucional }) {
   );
 }
 
+// Sessão 34: os limites dos dados NO TOPO do painel, não só no rodapé — quem lê o número precisa saber o que ele é.
+function Limites({ c }: { c: Capital }) {
+  const inst = c.institucional;
+  return (
+    <div className="limites" role="note" aria-label="Limites destes dados">
+      <p><span aria-hidden="true">⚠</span> <strong>Estimativa.</strong> O lado comprador × vendedor é calculado do preço e do
+        volume de cada barra (método BVC). Não é o livro de ofertas nem o registro de quem comprou ou vendeu cada negócio.</p>
+      {inst.tipo === "13f" && (
+        <p><span aria-hidden="true">⚠</span> <strong>13F com atraso.</strong> Os gestores entregam até 45 dias depois do fim do
+          trimestre{inst.trimestre_atual ? ` — o mais recente aqui é o trimestre encerrado em ${data(inst.trimestre_atual)}` : ""}. O
+          formulário mostra só posições compradas.</p>
+      )}
+    </div>
+  );
+}
+
 export function PainelCapital({ ticker }: { ticker: string }) {
   const q = useCapital(ticker);
   const [tabela, alternar] = useAlternarTabela();
@@ -182,6 +198,7 @@ export function PainelCapital({ ticker }: { ticker: string }) {
       <Estado q={q} carregando="Calculando fluxo nos 7 períodos…">
         {(c) => (
           <>
+            <Limites c={c} />
             {tabela ? <TabelaFluxo pp={c.por_periodo} mo={moedaDe(c.ticker)} /> : <BarrasDivergentes linhas={linhas(c.por_periodo, moedaDe(c.ticker))} />}
             <div className="legenda">
               <span><i style={{ background: "var(--compra)" }} />saldo comprador</span>
@@ -204,7 +221,7 @@ export function PainelCapital({ ticker }: { ticker: string }) {
             <h3>Grandes negócios intraday (lado provável)</h3>
             <GrandesNegocios c={c} />
             {c.avisos.map((a) => <div key={a} className="aviso-linha">{a}</div>)}
-            <p className="nota">{c.metodo} Estimativa a partir de preço e volume — não é o livro de ofertas.</p>
+            <p className="nota">{c.metodo}</p>
           </>
         )}
       </Estado>

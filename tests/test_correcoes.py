@@ -208,7 +208,7 @@ def test_segredo_do_segundo_fator_fica_cifrado_e_o_antigo_e_migrado():
     contas.totp_confirmar(uid, totp.codigo(seg, int(time.time() // 30)))
     with sqlite3.connect(banco.CAMINHO) as c:
         guardado = c.execute("SELECT totp_segredo FROM usuarios WHERE id = ?", (uid,)).fetchone()[0]
-    assert guardado.startswith("dpapi:") and seg not in guardado and cofre.abrir_texto(guardado) == seg
+    assert cofre.protegido(guardado) and seg not in guardado and cofre.abrir_texto(guardado) == seg
     prox = totp.codigo(seg, int(time.time() // 30) + 1)
     assert contas.login("admin@example.com", SENHA, prox, "x")[1]["totp_ativo"]  # login segue funcionando
 
@@ -216,7 +216,7 @@ def test_segredo_do_segundo_fator_fica_cifrado_e_o_antigo_e_migrado():
         c.execute("UPDATE usuarios SET totp_segredo = ? WHERE id = ?", (seg, uid))
     assert contas.cifrar_totp_antigos() == 1
     with sqlite3.connect(banco.CAMINHO) as c:
-        assert c.execute("SELECT totp_segredo FROM usuarios").fetchone()[0].startswith("dpapi:")
+        assert cofre.protegido(c.execute("SELECT totp_segredo FROM usuarios").fetchone()[0])
 
 
 # ------------------------------------------------------------------ 9. limite de tentativas justo e persistente

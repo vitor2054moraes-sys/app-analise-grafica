@@ -21,8 +21,16 @@ from .config import RAIZ
 
 
 def _base() -> Path:
+    """Windows: %LOCALAPPDATA%/AnaliseGrafica. Sessão 34: `ANALISE_PASTA_DADOS` (o volume do contêiner/servidor) vale em
+    qualquer sistema; no Linux sem ela, `$XDG_DATA_HOME/AnaliseGrafica` ou `~/.local/share/AnaliseGrafica`."""
+    pasta = os.environ.get("ANALISE_PASTA_DADOS")
+    if pasta:
+        return Path(pasta)
     la = os.environ.get("LOCALAPPDATA")
-    return Path(la) / "AnaliseGrafica" if la else Path.home() / ".analise-grafica"
+    if la:
+        return Path(la) / "AnaliseGrafica"
+    xdg = os.environ.get("XDG_DATA_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".local" / "share") / "AnaliseGrafica"
 
 
 PASTA = _base()

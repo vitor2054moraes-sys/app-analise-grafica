@@ -68,7 +68,7 @@ def test_validar_campos_da_tela():
                              "smtp_senha": "abcd efgh ijkl mnop", "email_para": ""})
     senha = v.pop("SMTP_SENHA")
     assert v == {"SMTP_SERVIDOR": "smtp.gmail.com", "SMTP_PORTA": "587", "SMTP_USUARIO": "a.b@example.com", "EMAIL_PARA": None}
-    assert senha.startswith(("dpapi:", "semdpapi:")) and "abcd" not in senha          # guardada CIFRADA (DPAPI)
+    assert cofre.protegido(senha) and "abcd" not in senha                             # guardada CIFRADA (cofre)
     assert cofre.abrir_texto(senha) == "abcdefghijklmnop"                              # sem os espaços do Google
     for ruim in ({"smtp_servidor": "não é servidor"}, {"smtp_porta": 0}, {"smtp_usuario": "sem-arroba"},
                  {"email_para": "x@"}, {"smtp_senha": "a\nb"}):

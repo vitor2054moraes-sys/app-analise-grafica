@@ -11,7 +11,7 @@ import pytest
 
 from analisegrafica.acesso import qrcode, totp
 
-URI = ("otpauth://totp/Analise%20Grafica:admin%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Analise%20Grafica"
+URI = ("otpauth://totp/Exemplo%20App:admin%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Exemplo%20App"
        "&digits=6&period=30")
 
 
@@ -20,15 +20,15 @@ def _sha(m) -> str:
 
 
 def test_igual_a_referencia_conferida_com_a_segno():
-    # sessão 33: o vetor antigo forçava a versão 7, que NÃO comporta o texto (cabem 122): a função cortava os dados
+    # sessão 33: o vetor antigo forçava a versão 7, que NÃO comporta o texto (cabem 122 bytes): a função cortava os dados
     # em silêncio e o vetor não tinha sido conferido com a segno. Este (v8) foi conferido módulo a módulo.
     m = qrcode.matriz(URI, "M", 8, 3)
-    assert len(m) == 49 and _sha(m) == "1b7bf699e170ac4f07c5240ea0a5567608926b8dcb371b005aecd5f0b6c9f9d4"
+    assert len(m) == 49 and _sha(m) == "a683290b8ab549dc638364d71a5fa2949770b0412455b7751c363a75db2847d0"
 
 
 def test_versao_pequena_demais_e_recusada():
     with pytest.raises(ValueError):
-        qrcode.matriz(URI, "M", 7, 3)                                    # 136 bytes; a v7-M comporta 122
+        qrcode.matriz(URI, "M", 7, 3)                                    # 128 bytes; a v7-M comporta 122
     with pytest.raises(ValueError):
         qrcode.matriz("x", "M", 11)                                      # acima da versão 10
 

@@ -239,7 +239,8 @@ def test_13f_offline_com_carteiras_reais_da_berkshire(monkeypatch):
 def test_api_saude_e_bilhetes(cli_admin, monkeypatch, tmp_path):
     from analisegrafica.api import servicos
 
-    # os bilhetes de sessão não vêm na cópia pública: dois de exemplo numa pasta temporária
+    # dois bilhetes de exemplo numa pasta temporária (sessão 34: o teste não depende dos bilhetes de verdade, que
+    # ficam fora da cópia pública)
     pasta = tmp_path / "bilhetes" / "sessoes"
     pasta.mkdir(parents=True)
     for n in (1, 2):

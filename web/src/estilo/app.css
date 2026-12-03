@@ -85,6 +85,10 @@ button, input, select { font: inherit; color: inherit; }
 .painel > header .acoes { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .painel h3 { font-size: 13px; margin: 18px 0 8px; color: var(--tinta-2); font-weight: 600; }
 .nota { font-size: 12px; color: var(--apagado); margin-top: 10px; }
+/* sessão 34: os limites dos dados no topo do painel (ícone + rótulo, nunca só cor) */
+.limites { font-size: 12.5px; color: var(--tinta-2); background: var(--superficie-2); border-radius: 8px;
+           padding: 6px 12px; margin: 2px 0 12px; }
+.limites p { margin: 4px 0; }
 .aviso-linha { font-size: 12px; color: var(--tinta-2); background: var(--superficie-2); border-radius: 8px; padding: 6px 10px; margin-top: 8px; }
 
 .carregando { color: var(--apagado); padding: 24px 0; display: flex; align-items: center; gap: 8px; }

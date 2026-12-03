@@ -1,0 +1,6 @@
+# Só para rodar FORA do Windows (Linux, contêiner, nuvem) — sessão 34. O computador com Windows não precisa disto:
+# lá o cofre é o DPAPI. Versões FIXAS, com 2+ semanas de publicação (conferidas em 02/12/2026).
+# Instalar: python -m pip install -r requirements.txt -r requirements-linux.txt -c requirements-travado.txt
+cryptography==50.0.2      # 2026-09-30 — cofre AES-256-GCM (ANALISE_COFRE=aesgcm)
+cffi==2.1.1               # 2026-08-03 — exigida pela cryptography
+pycparser==3.12           # 2026-10-22 — exigida pela cffi

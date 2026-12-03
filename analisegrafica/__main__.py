@@ -84,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     s_seg.add_argument("acao", choices=["auditar", "verificar"])
     s_seg.add_argument("alvo", nargs="?", help="site para 'verificar' (ex.: exemplo.com)")
     sub.add_parser("varredura", help="segurança do código: gitleaks + Semgrep + Trivy -> saida/varredura_codigo_*.md")
+    sub.add_parser("chave-mestra", help="gera a chave mestra do cofre AES-GCM (Linux/nuvem: ANALISE_CHAVE_MESTRA)")
     s_ct = sub.add_parser("contas", help="banco de contas: backup, listar backups, restaurar (com o app PARADO)")
     s_ct.add_argument("acao", choices=["backup", "listar", "restaurar"])
     s_ct.add_argument("pasta", nargs="?", help="pasta do backup para 'restaurar' (ex.: 2026-11-17_130500)")
@@ -173,6 +174,11 @@ def main(argv: list[str] | None = None) -> int:
         r = banco.restaurar(alvo)
         auditoria.registrar("backup_restaurado", detalhe=f"de {alvo.name}")
         print(r, "| auditoria:", auditoria.verificar_cadeia())
+        return 0
+    if args.cmd == "chave-mestra":
+        from .acesso import cofre
+        print("Guarde no gerenciador de segredos e entregue ao app como ANALISE_CHAVE_MESTRA (nunca no git):")
+        print(cofre.nova_chave_mestra())
         return 0
     if args.cmd == "varredura":
         from . import varredura

@@ -276,7 +276,7 @@ pelo lado do último negócio em relação a bid/ask; volume > contratos em aber
 ## Estrutura
 
 ```
-app-analise-grafica/
+analise-grafica/
 ├── config.toml              parâmetros, lista de acompanhamento, universo de calibração
 ├── instalar.ps1             venv + dependências + build do frontend
 ├── iniciar.ps1              abre o app
