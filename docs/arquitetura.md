@@ -726,9 +726,18 @@ Regras de dependência (de fora para dentro, nunca o contrário):
   - o rompimento conta do ÚLTIMO ponto da figura: é uma leitura em RETROSPECTO, e a tela diz isso;
   - "reconhecível em" mostra quando o último ponto se confirmou. Numa escala grande, isso pode ser depois do rompimento,
     e a tela escreve "em retrospecto, não como sinal na hora".
-- **Princípio 2:**
-  - sem proporção histórica nesta escala: figuras desse tamanho são poucas no histórico (uma a três por ativo por ano);
-  - a tela diz "não medida — trate como a taxa-base".
+- **Princípio 2 (sessão 36 — corrigido):**
+  - a proporção histórica é medida NESTA escala (`calibrar_contexto`), com a mesma conta da fina;
+  - a régua é a mesma da figura (`ParamsContexto`): barreira de 2 ATR × fator e horizonte de 20 × fator² barras (no
+    passeio aleatório, o tempo para andar d cresce com d²), a partir do reconhecimento;
+  - eu tinha dito que os casos seriam poucos, mas o universo de 25 ações em 10 anos dá n de 15 a 110 por figura;
+  - **nenhuma figura tem vantagem depois da correção.** Na cunha ascendente a 5 ATR, o preço subiu primeiro em 64% das
+    vezes, contra 69% na taxa-base (n=84, q=0,90). A leitura clássica "de baixa" não se confirma.
+- **Escala à mão (sessão 36):** o seletor oferece Automática ou 2–8 ATR. O tamanho do período vai de 25 em 25 barras,
+  igual na leitura e na medida.
+- **Rota própria (sessão 36):** `GET /api/ativos/{t}/contexto?periodo=&limiar=`. Trocar a escala não refaz a análise de
+  agora, e a Agenda junta o contexto no bilhete.
+- **1 hora (sessão 36):** o período de 1 mês usa as barras de 60 min (a fonte guarda ~2 anos). Em 5 e 15 min, aviso.
 - **Tela:**
   - bloco "Contexto do período" acima de "Agora";
   - a figura escolhida aparece tracejada (traço longo), com pontos C1, C2… na tinta secundária e a marca "início do
@@ -738,6 +747,39 @@ Regras de dependência (de fora para dentro, nunca o contrário):
   - cada reta nasce no seu 1º toque;
   - o ápice só aparece em figura que converge;
   - nível de rompimento negativo (megafone aberto) não é mostrado.
+
+### ADR-39 — Medo × ganância por ativo na carteira e o alerta dos extremos (04/12/2026)
+- **Pedido:** "adicione uma escala medo ganância por ativo na carteira do app. adicione um alerta para essa escala no
+  medo extremo ou ganância extrema".
+- **Qual índice:**
+  - o DIÁRIO de cada fechamento só com os componentes que têm série (momentum, distância da máxima, volatilidade,
+    fluxo, VIX ou Fear & Greed de cripto): `medo.serie_diaria`, a mesma linha do tempo da página do ativo;
+  - o índice do topo daquela página soma a foto do dia das opções e do FINRA. Esse fica só lá:
+    - baixaria a cadeia de opções de cada ativo a cada rodada do avaliador;
+    - mudaria durante o pregão;
+    - não tem série para dizer "entrou hoje";
+  - o painel do ativo mostra os dois ("No fechamento de dd/mm: X") para não confundir.
+- **Pregão aberto não entra** (`so_fechados`): o valor do dia só existe no fechamento, e o alerta não pisca para dentro
+  e para fora do extremo.
+- **Carteira:**
+  - rota própria (`GET /api/carteiras/{cid}/medo`; princípio 6), e a tabela não espera por ela;
+  - coluna com o número, a faixa por escrito (◆ no extremo), a variação de 5 pregões e a barra divergente compacta
+    (mesmas faixas do painel; identidade pelo texto).
+- **O número é truncado:** 24,6 aparece 24. Arredondado viraria "25" ao lado de "Medo extremo" (a borda é < 25), e o
+  truncamento nunca faz o número atravessar uma borda.
+- **Alerta (tipo 'medo'):**
+  - avisa na ENTRADA no extremo (o dia anterior não estava nele). Avisar todo dia de extremo seria uma enxurrada: o
+    extremo dura semanas;
+  - sair e voltar = outro aviso;
+  - lados: ambos (padrão), só medo extremo ou só ganância extrema;
+  - um por ativo, ou '*', por carteira;
+  - o aviso leva a data do dia em que entrou: com o app fechado nesse dia, ele sai na próxima conferência (até 7 dias);
+  - só contam entradas depois de criar o alerta;
+  - o aviso guarda o lado em `periodo` (25/76: a unicidade por dia separa os lados), o índice em `media` e o fechamento
+    em `preco`.
+- **E-mail:** categoria "Medo × ganância extremos". Quem já tinha escolhido os tipos não a ganha sozinho (consentimento
+  por tipo, LGPD), nem o administrador; quem nunca escolheu recebe tudo.
+- **Princípio 5:** o aviso descreve o humor ("entrou em medo extremo"); não diz para onde o preço vai.
 
 ## Onde mexer para…
 
@@ -766,6 +808,7 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | alertas por e-mail (quem recebe, texto, fila, espera após falha) | `analisegrafica/alertas_email.py`; gatilhos: `api/servicos_alertas.Avaliador._laco` e `__main__._alertas_com_o_app_fechado` |
 | a escolha de cada pessoa (ligar, tipos, código, limites) | `analisegrafica/acesso/preferencias_email.py`; rotas `/api/conta/alertas-email*`; tela `alertas/EmailAlertas.tsx` |
 | alerta de preço-alvo (quando conta, uma vez, religar) | `analise/alertas_media.alvo_atingido`, `acesso/alertas.criar_preco/disparar_preco`, `api/servicos_alertas._avaliar_preco`; tela `FormPreco` em `alertas/AlertasMedia.tsx` |
+| medo × ganância da carteira e do alerta (bordas, dias de tolerância) | `analisegrafica/analise/medo.py` → `MEDO_EXTREMO`, `GANANCIA_EXTREMA`, `serie_diaria`, `entradas_em_extremo`; `api/servicos_alertas.DIAS_ATRAS_MEDO` |
 | regras do contexto do período (escala, quantos pontos, tamanho) | `analisegrafica/analise/padroes.py` → `CONTEXTO_LIMIARES`, `CONTEXTO_PIVOS_NO_PERIODO`, `CONTEXTO_MAX_FIGURAS` e a `Escala` em `contexto()`; períodos com contexto em `servicos.INTERVALO_CONTEXTO` |
 | regras dos movimentos parecidos | `analisegrafica/analise/analogos.py` → `JANELA`, `K`, `MAX_POR_SEMANA`, `N_VALIDACAO`, `AUC_MIN` (mude `VERSAO` para refazer a validação); ativos extras em `servicos.EXTRA_ANALOGOS` |
 | uma condição pronta do relatório | `analisegrafica/analise/relatorio_carteira.CONDICOES` (+ `PADRAO`) e `PRONTAS` em `RelatorioCarteira.tsx` |

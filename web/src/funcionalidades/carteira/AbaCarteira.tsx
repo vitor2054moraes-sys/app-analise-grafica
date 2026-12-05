@@ -1,7 +1,7 @@
 // Carteiras: várias listas com nome, cada uma com os ativos que o usuário quer acompanhar.
 // As carteiras são as abas horizontais da área "Carteiras"; a ☆ do cabeçalho de um ativo põe/tira em qualquer uma.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useCarteira, useCarteiras, useMutacoesCarteiras } from "../../api/cliente";
+import { useCarteira, useCarteiras, useMedoCarteira, useMutacoesCarteiras } from "../../api/cliente";
 import { TIPOS_ATIVO, type TipoAtivo } from "../../api/tipos";
 import { Painel, teclasDeGrupo } from "../../componentes/base";
 import { diaLocal, precoEm } from "../../util/formato";
@@ -10,6 +10,7 @@ import { Minigrafico, Variacao } from "../navegacao/PainelTipo";
 import { RelatorioCarteira } from "./RelatorioCarteira";
 import { PainelAlertasCarteira } from "../alertas/AlertasMedia";
 import { PainelPosicoes } from "./Posicoes";
+import { MiniMedo } from "../medo/PainelMedo";
 
 const SUGESTOES = ["Favoritas", "Dividendos", "Cripto", "Para estudar"];
 
@@ -88,6 +89,7 @@ export function BotaoCarteira({ ticker }: { ticker: string }) {
 
 function PainelUma({ cid, abrir, apagada }: { cid: string; abrir: (t: string) => void; apagada: () => void }) {
   const q = useCarteira(cid);
+  const medo = useMedoCarteira(cid);   // sessão 36: rota própria — a tabela não espera por ela
   const { por, tirar, renomear, apagar } = useMutacoesCarteiras();
   const [filtro, setFiltro] = useState<TipoAtivo | null>(null);
   const [editando, setEditando] = useState(false);
@@ -136,7 +138,9 @@ function PainelUma({ cid, abrir, apagada }: { cid: string; abrir: (t: string) =>
         <div className="tabela-rolagem">
           <table className="dados">
             <thead>
-              <tr><th>Ativo</th><th>Tipo</th><th>Preço</th><th>Dia</th><th>Semana</th><th>1 mês</th><th>1 ano</th><th>60 pregões</th><th>Desde</th><th /></tr>
+              <tr><th>Ativo</th><th>Tipo</th><th>Preço</th><th>Dia</th><th>Semana</th><th>1 mês</th><th>1 ano</th><th>60 pregões</th>
+                <th title={medo.data?.nota ?? "0 = medo extremo, 100 = ganância extrema (índice de cada fechamento)"}>Medo × ganância</th>
+                <th>Desde</th><th /></tr>
             </thead>
             <tbody>
               {itens.map((i) => (
@@ -150,6 +154,7 @@ function PainelUma({ cid, abrir, apagada }: { cid: string; abrir: (t: string) =>
                   <td className="num"><Variacao x={i.mes} /></td>
                   <td className="num"><Variacao x={i.ano} /></td>
                   <td><Minigrafico serie={i.serie} rotulo={`${i.ticker}: últimos 60 pregões`} /></td>
+                  <td>{medo.error ? <span className="apagado pequeno">indisponível</span> : <MiniMedo l={medo.data?.ativos[i.ticker]} />}</td>
                   <td className="num apagado">{diaLocal(i.criado_em)}</td>
                   <td><button type="button" className="botao fantasma pequeno" disabled={tirar.isPending}
                               onClick={() => tirar.mutate({ cid, ticker: i.ticker })} aria-label={`Tirar ${i.ticker} desta carteira`}>Tirar</button></td>
@@ -158,6 +163,10 @@ function PainelUma({ cid, abrir, apagada }: { cid: string; abrir: (t: string) =>
             </tbody>
           </table>
         </div>
+      )}
+      {itens.length > 0 && medo.data && (
+        <p className="nota">Medo × ganância: {medo.data.nota} Para ser avisado quando um ativo entrar em medo extremo ou ganância
+          extrema, crie o alerta na vista “Alertas” desta carteira. ◆ = faixa extrema; ▲▼ = variação em 5 pregões.</p>
       )}
     </Painel>
   );

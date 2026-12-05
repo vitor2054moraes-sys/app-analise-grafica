@@ -33,7 +33,10 @@ atravessa o período (ex.: o ano inteiro), inclusive a que começou ANTES dele. 
 - as barras de ANTES do período entram (um período a mais), senão a figura que já vinha se formando fica cortada;
 - é uma leitura em RETROSPECTO: o rompimento conta do último ponto da figura, e a data em que ela ficou reconhecível
   (o último ponto confirmado) aparece ao lado. Numa escala grande, isso pode ser DEPOIS do rompimento.
-- Sem proporção histórica nesta escala (figuras desse tamanho são poucas para medir): a tela diz isso.
+- Sessão 36: a proporção histórica também é medida NESTA escala (`calibrar_contexto`, mesma conta da fina), com a
+  barreira e o horizonte escalados (`ParamsContexto`): ± 2 ATR × fator em até 20 × fator² barras, a partir do
+  RECONHECIMENTO. Resultado no universo de ações (10 anos): nenhuma figura com vantagem depois da correção. E a escala
+  pode ser escolhida à mão (`limiar`).
 """
 from __future__ import annotations
 
@@ -333,9 +336,14 @@ def calibrar(series: dict[str, pd.DataFrame]) -> dict:
         regs += [(tipo, res, data, t) for tipo, res, data in r]
         base_sobe += s
         base_desce += d
+    return _estatisticas(regs, base_sobe, base_desce, len(series))
+
+
+def _estatisticas(regs: list, base_sobe: int, base_desce: int, n_series: int) -> dict:
+    """Figura × taxa-base: Wilson, binomial, metades e Benjamini-Hochberg (a mesma conta nas duas escalas)."""
     p0 = base_sobe / (base_sobe + base_desce) if base_sobe + base_desce else 0.5
     tab = pd.DataFrame(regs, columns=["tipo", "resultado", "data", "ticker"])
-    out = {"taxa_base_sobe": p0, "n_base": base_sobe + base_desce, "n_series": len(series), "figuras": {}}
+    out = {"taxa_base_sobe": p0, "n_base": base_sobe + base_desce, "n_series": n_series, "figuras": {}}
     if tab.empty:
         return out
     meio = tab["data"].quantile(0.5) if len(tab) else None
@@ -386,7 +394,7 @@ def _benjamini_hochberg(pvals: dict[str, float]) -> dict[str, float]:
     return q
 
 
-def estatistica_texto(tipo: str, est: dict | None, base: float) -> dict:
+def estatistica_texto(tipo: str, est: dict | None, base: float, barreira_atr: float = BARREIRA_ATR) -> dict:
     """Resumo pronto para a interface."""
     if not est or not est.get("n"):   # n = 0 (só casos sem desfecho): não dá "nan%" no texto
         return {"disponivel": False, "texto": "Figura sem ocorrências suficientes no histórico calibrado.",
@@ -397,7 +405,7 @@ def estatistica_texto(tipo: str, est: dict | None, base: float) -> dict:
         lado = "subir" if p > base else "descer"
         classico = VIES_CLASSICO[tipo]
         bate = (classico == "alta" and lado == "subir") or (classico == "baixa" and lado == "descer")
-        txt = (f"No histórico, depois de {NOMES[tipo].lower()} o preço andou primeiro {BARREIRA_ATR:.0f} ATR para "
+        txt = (f"No histórico, depois de {NOMES[tipo].lower()} o preço andou primeiro {_br1(barreira_atr)} ATR para "
                f"cima em {p * 100:.0f}% dos casos (taxa-base {base * 100:.0f}%, n={est['n']}, q={q:.3f} já corrigido "
                f"pelas {len(NOMES)} figuras testadas): vantagem estatística para {lado}, estável nas duas metades. "
                + ("Coincide com a leitura clássica." if bate else
@@ -410,6 +418,10 @@ def estatistica_texto(tipo: str, est: dict | None, base: float) -> dict:
                f"q={q:.2f} corrigido para comparações múltiplas). Trate como a taxa-base.")
     return {"disponivel": True, "texto": txt, "taxa_base_sobe": base, **est,
             "p_desce": 1 - p, "ic95_desce": [1 - est["ic95_sobe"][1], 1 - est["ic95_sobe"][0]]}
+
+
+def _br1(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",").removesuffix(",0")
 
 
 # ------------------------------------------------------------------ leitura ao vivo
@@ -594,25 +606,72 @@ def analisar(df: pd.DataFrame, intraday: bool, calibracao: dict | None, max_figu
     }
 
 
-# ------------------------------------------------------------------ contexto do período (sessão 35)
+# ------------------------------------------------------------------ contexto do período (sessões 35 e 36)
 CONTEXTO_LIMIARES = (2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0)   # ATRs de reversão testados, do menor
-CONTEXTO_PIVOS_NO_PERIODO = 4   # a escala do contexto deixa até 4 topos/fundos dentro do período
+CONTEXTO_PIVOS_NO_PERIODO = 4   # a escala automática deixa até 4 topos/fundos dentro do período
 CONTEXTO_MAX_FIGURAS = 4
+VERSAO_CONTEXTO = "c1"          # mude para refazer a calibração do contexto
 NOTA_CONTEXTO = (
     "Contexto = as figuras GRANDES que atravessam o período, inclusive as que começaram antes dele (o cálculo usa também "
-    "um período de barras anterior). A escala sai do próprio período: topos e fundos confirmados com {lim} ATR de "
-    "reversão, a menor em que sobram até {alvo} deles dentro do período. É uma leitura em retrospecto: o rompimento conta "
-    "do último ponto da figura, e 'reconhecível em' é a data em que esse ponto se confirmou (pode ser depois do "
-    "rompimento). Sem proporção histórica medida nesta escala: figuras desse tamanho são poucas no histórico para medir "
-    "— trate como a taxa-base. Não é recomendação."
+    "um período de barras anterior). Escala: topos e fundos confirmados com {lim} ATR de reversão{como}. É uma leitura em "
+    "retrospecto: o rompimento conta do último ponto da figura, e 'reconhecível em' é a data em que esse ponto se "
+    "confirmou (pode ser depois do rompimento). A proporção histórica, quando há, mede o que aconteceu DEPOIS do "
+    "reconhecimento, nesta mesma escala: {barreira} ATR para cima ou para baixo em até {horizonte} barras. Não é "
+    "recomendação."
 )
 
 
-def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras: int = CONTEXTO_MAX_FIGURAS) -> dict:
+@dataclass(frozen=True)
+class ParamsContexto:
+    """Tudo o que muda com a escala do contexto, num lugar só: a figura mostrada e a medida usam a MESMA régua."""
+    limiar: float
+    escala: Escala
+    barreira_atr: float     # BARREIRA_ATR × fator: o mesmo "2 ATR" da escala fina, medido no ATR da escala
+    horizonte: int          # HORIZONTE × fator²: no passeio aleatório, o tempo para andar d cresce com d²
+    passo_base: int         # a taxa-base amostra 1 barra a cada horizonte/4 (como a fina: 20 barras, passo 5)
+
+
+def barras_tipicas(barras_periodo: int) -> int:
+    """O tamanho do período de 25 em 25 barras: 251 e 252 pregões usam a mesma régua (e a mesma calibração em cache)."""
+    return max(50, int(round(barras_periodo / 25.0)) * 25)
+
+
+def params_contexto(limiar: float, barras_periodo: int) -> ParamsContexto:
+    if limiar not in CONTEXTO_LIMIARES:
+        raise ValueError(f"escala do contexto inválida: {limiar!r} (use uma de {CONTEXTO_LIMIARES})")
+    barras_periodo = barras_tipicas(barras_periodo)
+    fator = limiar / LIMIAR_ZIGZAG
+    horizonte = int(round(HORIZONTE * fator ** 2))
+    return ParamsContexto(limiar, Escala(fator=fator, barras_min=max(10, barras_periodo // 4),
+                                         barras_max=2 * barras_periodo, bandeiras=False),
+                          BARREIRA_ATR * fator, horizonte, max(PASSO_BASE, horizonte // 4))
+
+
+def limiar_automatico(h: np.ndarray, l: np.ndarray, a: np.ndarray, inicio: int) -> float:
+    """A menor escala em que o período fica com até CONTEXTO_PIVOS_NO_PERIODO topos/fundos: a figura de 4–5 pontos tem
+    então o tamanho do período e pega o que veio antes. Sai do próprio período, não de um número ajustado a um ativo."""
+    for lim in CONTEXTO_LIMIARES:
+        if sum(p.i >= inicio for p in zigzag(h, l, a, lim)) <= CONTEXTO_PIVOS_NO_PERIODO:
+            return lim
+    return CONTEXTO_LIMIARES[-1]
+
+
+def _primeiras(ps: list[Pivo], c, h, l, a, Ts, esc: Escala) -> dict[tuple[int, ...], Deteccao]:
+    """Cada conjunto de pontos vale uma vez: a 1ª barra em que foi reconhecido (só com pivôs confirmados até ela)."""
+    primeiro: dict[tuple[int, ...], Deteccao] = {}
+    for T in Ts:
+        for d in candidatas([p for p in ps if p.c <= T], c, h, l, a, T, esc):
+            primeiro.setdefault(tuple(p.i for p in d.pivos), d)
+    return primeiro
+
+
+def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras: int = CONTEXTO_MAX_FIGURAS,
+             limiar: float | None = None) -> dict:
     """Figuras GRANDES que atravessam o período `df.iloc[inicio:]`; `df` traz também as barras de ANTES do período.
 
     Pedido do usuário (sessão 35): "de 3/12/25 a 3/12/26 na NVIDIA se formou uma cunha ascendente que virou para baixo,
     mas ela já estava se formando desde antes" — a leitura de agora (últimos topos/fundos, escala fina) não enxerga isso.
+    `limiar` (sessão 36): a escala escolhida à mão; sem ele, a automática.
     """
     n = len(df)
     periodo = n - inicio
@@ -620,18 +679,10 @@ def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras:
         return {"disponivel": False, "motivo": "poucas barras para ler o contexto do período (mínimo 40 no período)"}
     h, l, c = (df[k].to_numpy(float) for k in ("high", "low", "close"))
     a = atr(df)
-    # a escala: a menor em que o período fica com até CONTEXTO_PIVOS_NO_PERIODO topos/fundos (figura ~ do tamanho dele)
-    for lim in CONTEXTO_LIMIARES:
-        ps = zigzag(h, l, a, lim)
-        no_periodo = sum(p.i >= inicio for p in ps)
-        if no_periodo <= CONTEXTO_PIVOS_NO_PERIODO:
-            break
-    esc = Escala(fator=lim / LIMIAR_ZIGZAG, barras_min=max(10, periodo // 4), barras_max=2 * periodo, bandeiras=False)
-    # cada conjunto de pontos vale uma vez: a 1ª barra em que foi reconhecido (só com pivôs confirmados até ela)
-    primeiro: dict[tuple[int, ...], Deteccao] = {}
-    for T in sorted({p.c for p in ps} | {n - 1}):
-        for d in candidatas([p for p in ps if p.c <= T], c, h, l, a, T, esc):
-            primeiro.setdefault(tuple(p.i for p in d.pivos), d)
+    auto = limiar_automatico(h, l, a, inicio)
+    pc = params_contexto(auto if limiar is None else limiar, periodo)
+    ps = zigzag(h, l, a, pc.limiar)
+    primeiro = _primeiras(ps, c, h, l, a, sorted({p.c for p in ps} | {n - 1}), pc.escala)
     # a mesma figura com mais pontos (ou vista depois) substitui a versão menor do mesmo tipo; e uma figura feita só de
     # pontos de outra maior (o topo duplo no fim de uma cunha) é detalhe dela: fica para a leitura de agora
     escolhidas: list[Deteccao] = []
@@ -644,11 +695,11 @@ def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras:
     idx = df.index
     figuras = []
     for d in sorted(escolhidas, key=lambda d: d.pivos[0].i):
-        g = _geometria(d, df, a, intraday, desde=d.pivos[-1].i, fator=esc.fator)
+        g = _geometria(d, df, a, intraday, desde=d.pivos[-1].i, fator=pc.escala.fator)
         fim = g["status"]["barra"] if g["status"]["barra"] is not None else n - 1
         if fim < inicio:
             continue                                  # acabou antes do período: não é contexto DELE
-        g.pop("barreira", None)                       # a barreira tripla é da escala fina (probabilidade)
+        g.pop("barreira", None)                       # a barreira tripla da escala fina não vale aqui
         i0 = d.pivos[0].i
         g["comecou_antes"] = bool(i0 < inicio)
         g["inicio"] = _fmt_data(idx[i0], intraday)
@@ -666,12 +717,84 @@ def contexto(df: pd.DataFrame, inicio: int, intraday: bool = False, max_figuras:
         g["resumo"] = resumo
         figuras.append(g)
     omitidas = max(0, len(figuras) - max_figuras)
+    no_periodo = sum(p.i >= inicio for p in ps)
     return {
         "disponivel": True, "figuras": figuras[omitidas:], "omitidas": omitidas,
-        "limiar_atr": lim, "pivos_no_periodo": int(no_periodo), "barras_antes": int(inicio),
+        "limiar_atr": pc.limiar, "limiar_auto": auto, "automatico": limiar is None, "limiares": list(CONTEXTO_LIMIARES),
+        "pivos_no_periodo": int(no_periodo), "barras_antes": int(inicio), "barras_periodo": int(periodo),
+        "barras_tipicas": barras_tipicas(periodo),
         "inicio_periodo": _fmt_data(idx[inicio], intraday), "inicio_tempo": _epoch(idx[inicio]),
-        "nota": NOTA_CONTEXTO.format(lim=f"{lim:g}".replace(".", ","), alvo=CONTEXTO_PIVOS_NO_PERIODO),
+        "metodo": {"limiar_zigzag_atr": pc.limiar, "barreira_atr": pc.barreira_atr, "horizonte_barras": pc.horizonte},
+        "nota": NOTA_CONTEXTO.format(
+            lim=_br1(pc.limiar), barreira=_br1(pc.barreira_atr), horizonte=pc.horizonte,
+            como=(f", a menor em que sobram até {CONTEXTO_PIVOS_NO_PERIODO} deles dentro do período (automática)"
+                  if limiar is None else f", escolhida à mão (a automática seria {_br1(auto)} ATR)")),
     }
+
+
+# ------------------------------------------------------------------ calibração na escala do contexto (sessão 36)
+def _varrer_contexto(df: pd.DataFrame, pc: ParamsContexto) -> tuple[list[tuple[str, int, pd.Timestamp]], int, int]:
+    """Como `_varrer`, na escala do contexto: em cada pivô confirmado, as figuras reconhecíveis ali (todas as
+    candidatas; a 1ª barra de cada conjunto de pontos), sem sobrepor o mesmo tipo dentro do horizonte; o desfecho é a
+    barreira da escala (± barreira_atr em até `horizonte` barras) a partir do RECONHECIMENTO — nada antes dele conta."""
+    if len(df) < max(120, 2 * pc.escala.barras_min):
+        return [], 0, 0
+    h, l, c = (df[k].to_numpy(float) for k in ("high", "low", "close"))
+    a = atr(df)
+    ps = zigzag(h, l, a, pc.limiar)
+    primeiro = _primeiras(ps, c, h, l, a, sorted({p.c for p in ps}), pc.escala)
+    regs, ultimo = [], {}
+    for d in sorted(primeiro.values(), key=lambda d: d.T):
+        if d.T < ultimo.get(d.tipo, -10 ** 9) + pc.horizonte:
+            continue
+        ultimo[d.tipo] = d.T
+        r = barreira(c, h, l, a, d.T, b=pc.barreira_atr, horizonte=pc.horizonte)
+        if r is not None:
+            regs.append((d.tipo, r, df.index[d.T]))
+    sobe = desce = 0
+    for T in range(30, len(c) - 1, pc.passo_base):
+        r = barreira(c, h, l, a, T, b=pc.barreira_atr, horizonte=pc.horizonte)
+        if r == 1:
+            sobe += 1
+        elif r == -1:
+            desce += 1
+    return regs, sobe, desce
+
+
+def calibrar_contexto(series: dict[str, pd.DataFrame], limiar: float, barras_periodo: int) -> dict:
+    """Estatística por figura na escala do contexto (mesma conta da fina: taxa-base, metades, Benjamini-Hochberg)."""
+    pc = params_contexto(limiar, barras_periodo)
+    regs, base_sobe, base_desce = [], 0, 0
+    for t, df in series.items():
+        r, s, d = _varrer_contexto(df, pc)
+        regs += [(tipo, res, data, t) for tipo, res, data in r]
+        base_sobe += s
+        base_desce += d
+    out = _estatisticas(regs, base_sobe, base_desce, len(series))
+    out["metodo"] = {"limiar_zigzag_atr": limiar, "barreira_atr": pc.barreira_atr, "horizonte_barras": pc.horizonte}
+    return out
+
+
+def calibracao_contexto_cacheada(universo: list[str], nome: str, limiar: float, barras_periodo: int, carregar) -> dict:
+    """`carregar(ticker)` -> DataFrame. Cache de 7 dias por universo/escala/limiar/tamanho do período."""
+    # MD5 só como NOME de arquivo de cache (não é uso de segurança)
+    chave = hashlib.md5(f"{VERSAO_CONTEXTO}{sorted(universo)}{nome}{limiar}{barras_periodo}{pd.Timestamp.today():%G%V}".encode(),  # nosemgrep: insecure-hash-algorithm-md5
+                        usedforsecurity=False).hexdigest()[:10]
+
+    def construir():
+        series = {}
+        for t in universo:
+            try:
+                df = carregar(t)
+            except Exception:  # noqa: BLE001 — um papel fora não derruba a calibração
+                continue
+            if df is not None and len(df) >= 120:
+                series[t] = df
+        if len(series) < 0.8 * len(universo):     # como a fina: com a fonte fora, não grava uma calibração vazia
+            return None
+        return calibrar_contexto(series, limiar, barras_periodo)
+
+    return cache.memo(f"padroes_ctx_{nome}_{chave}", 24 * 7, construir)
 
 
 # ------------------------------------------------------------------ universo

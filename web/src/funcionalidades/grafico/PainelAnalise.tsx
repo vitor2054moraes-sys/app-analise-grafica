@@ -41,7 +41,7 @@ function Probabilidade({ e, barreira, horizonte }: { e: Estatistica; barreira: n
   return (
     <div>
       <div className="pequeno secundario">
-        Depois desta figura, o preço andou primeiro {barreira} ATR para cima ou para baixo (até {horizonte} barras):
+        Depois desta figura, o preço andou primeiro {String(+barreira.toFixed(1)).replace(".", ",")} ATR para cima ou para baixo (até {horizonte} barras):
       </div>
       <div className="prob">
         <span>▲ Subiu</span>
@@ -224,20 +224,39 @@ const ESTADO_CTX: Record<string, string> = { rompido_baixo: "▼ rompeu para bai
 
 /** A figura GRANDE que atravessa o período, inclusive a que começou antes dele. Escolher uma desenha no gráfico
  *  (tracejado longo, pontos C1, C2…) e abre o gráfico do 1º ponto dela até hoje. */
-function ContextoDoPeriodo({ c, sel, setSel }: { c: ContextoPeriodo | undefined; sel: number | null; setSel: (i: number | null) => void }) {
-  if (!c) return null;
-  const figs = c.figuras ?? [];
+function ContextoDoPeriodo(props: {
+  c: ContextoPeriodo | undefined; carregando: boolean; erro: unknown; sel: number | null; setSel: (i: number | null) => void;
+  limiar: number | null; setLimiar: (x: number | null) => void;
+}) {
+  const { c, sel, setSel } = props;
+  const figs = c?.figuras ?? [];
   const f = sel != null ? figs[sel] : undefined;
-  const escala = c.limiar_atr != null ? `: topos e fundos de ${String(c.limiar_atr).replace(".", ",")} ATR` : "";
+  const virgula = (x: number) => String(+x.toFixed(1)).replace(".", ",");
+  const auto = c?.limiar_auto;
   return (
     <div style={{ marginTop: 4, marginBottom: 14 }}>
-      <h3 style={{ marginTop: 0, marginBottom: 4 }}>Contexto do período <span className="pequeno secundario">(escala maior{escala})</span></h3>
-      {!c.disponivel ? <p className="apagado pequeno">{c.motivo}</p> : !figs.length ? (
-        <p className="secundario pequeno">Nenhuma figura grande atravessa o período desde {c.inicio_periodo} (o preço não desenhou um molde
-          clássico nessa escala). A leitura de agora, abaixo, segue valendo.</p>
+      <div style={{ display: "flex", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
+        <h3 style={{ margin: 0 }}>Contexto do período <span className="pequeno secundario">(escala maior)</span></h3>
+        {/* sessão 36: a escala à mão; "automática" = a menor com até 4 topos/fundos dentro do período */}
+        <label className="campo-curto">
+          Escala
+          <select value={props.limiar ?? ""} onChange={(e) => props.setLimiar(e.target.value === "" ? null : Number(e.target.value))}
+                  aria-label="Escala do contexto (ATRs de reversão dos topos e fundos)">
+            <option value="">Automática{auto != null ? ` (${virgula(auto)} ATR)` : ""}</option>
+            {(c?.limiares ?? [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8]).map((x) => (
+              <option key={x} value={x}>{virgula(x)} ATR{x === auto ? " — a automática" : ""}</option>
+            ))}
+          </select>
+        </label>
+        {props.carregando && <span className="pequeno apagado">medindo no histórico (na 1ª vez de cada escala, alguns segundos)…</span>}
+      </div>
+      {props.erro ? <p className="erro pequeno" role="alert">Falha no contexto: {String((props.erro as Error).message ?? props.erro)}</p>
+        : !c ? null : !c.disponivel ? <p className="apagado pequeno">{c.motivo}</p> : !figs.length ? (
+        <p className="secundario pequeno">Nenhuma figura grande atravessa o período desde {c.inicio_periodo} nesta escala ({virgula(c.limiar_atr ?? 0)} ATR).
+          Experimente outra escala acima; a leitura de agora, abaixo, segue valendo.</p>
       ) : (
         <>
-          <div className="acoes" role="group" aria-label="Figuras do contexto do período" style={{ flexWrap: "wrap" }}>
+          <div className="acoes" role="group" aria-label="Figuras do contexto do período" style={{ flexWrap: "wrap", marginTop: 6 }}>
             {figs.map((x, i) => (
               <button key={x.tipo + x.inicio} type="button" className="chip" aria-pressed={i === sel}
                       onClick={() => setSel(i === sel ? null : i)}
@@ -254,8 +273,9 @@ function ContextoDoPeriodo({ c, sel, setSel }: { c: ContextoPeriodo | undefined;
                   <span className="etiqueta-vies">Leitura clássica: {VIES[f.vies_classico]}</span>
                 </div>
                 <ul className="passos">{f.resumo.map((r) => <li key={r}>{r}</li>)}</ul>
-                <p className="pequeno secundario" style={{ marginTop: 6 }}>Proporção histórica: não medida nesta escala (figuras desse tamanho
-                  são poucas no histórico) — trate como a taxa-base.</p>
+                <h3>Proporção histórica nesta escala <span className="pequeno secundario">(depois do reconhecimento)</span></h3>
+                {c.metodo && <Probabilidade e={f.estatistica} barreira={c.metodo.barreira_atr} horizonte={c.metodo.horizonte_barras} />}
+                {c.escala_calibracao && <ReferenciasFigura e={f.estatistica} escala={c.escala_calibracao} nome={f.nome} />}
               </div>
               <div className="col-6">
                 <h3 style={{ marginTop: 0 }}>Como a figura foi construída</h3>
@@ -266,7 +286,8 @@ function ContextoDoPeriodo({ c, sel, setSel }: { c: ContextoPeriodo | undefined;
             <p className="secundario pequeno" style={{ marginTop: 8 }}>Escolha uma figura para desenhá-la no gráfico (tracejado longo, pontos C1, C2…).
               {c.omitidas ? ` ${c.omitidas} figura(s) mais antiga(s) fora da lista.` : ""}</p>
           )}
-          <p className="nota" style={{ marginTop: 8 }}>{c.nota}</p>
+          <p className="nota" style={{ marginTop: 8 }}>{c.nota} Calibrado em {c.universo}
+            {c.calibracao?.n_base ? ` (${c.calibracao.n_base} barras comuns na taxa-base)` : ""}.</p>
         </>
       )}
     </div>
@@ -275,6 +296,8 @@ function ContextoDoPeriodo({ c, sel, setSel }: { c: ContextoPeriodo | undefined;
 
 export function PainelAnalise(props: {
   p: Padroes | undefined; carregando: boolean; erro: unknown; sel: number; setSel: (i: number) => void;
+  contexto?: ContextoPeriodo; carregandoCtx?: boolean; erroCtx?: unknown;
+  limiarCtx: number | null; setLimiarCtx: (x: number | null) => void;
   selCtx: number | null; setSelCtx: (i: number | null) => void;
   analogos?: Analogos; carregandoAnalogos?: boolean; erroAnalogos?: unknown;
 }) {
@@ -303,7 +326,8 @@ export function PainelAnalise(props: {
           </div>
         )}
       </header>
-      <ContextoDoPeriodo c={p.contexto} sel={props.selCtx} setSel={props.setSelCtx} />
+      <ContextoDoPeriodo c={props.contexto} carregando={!!props.carregandoCtx} erro={props.erroCtx} sel={props.selCtx}
+                         setSel={props.setSelCtx} limiar={props.limiarCtx} setLimiar={props.setLimiarCtx} />
       <h3 style={{ marginTop: 0, marginBottom: 6 }}>Agora <span className="pequeno secundario">(últimos topos e fundos, escala fina)</span></h3>
       {fig ? <CartaoFigura f={fig} p={p} /> : (
         <p className="secundario">Nenhuma figura clássica reconhecida neste período. Os topos (T) e fundos (F) confirmados estão marcados no gráfico:

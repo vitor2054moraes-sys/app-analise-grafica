@@ -6,7 +6,7 @@ import {
   type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type SeriesType, type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import type { Figura, FiguraContexto, Padroes } from "../../api/tipos";
+import type { ContextoPeriodo, Figura, FiguraContexto, Padroes } from "../../api/tipos";
 
 export interface Cores {
   superficie: string; tinta: string; tinta2: string; apagado: string; grade: string; eixo: string;
@@ -68,7 +68,7 @@ export class Desenho {
     }));
   }
 
-  desenhar(p: Padroes, fig: Figura | undefined, c: Cores, ctx?: FiguraContexto) {
+  desenhar(p: Padroes, fig: Figura | undefined, c: Cores, ctx?: FiguraContexto, contexto?: ContextoPeriodo) {
     this.limpar();
     // 1) estrutura: zigue-zague dos topos e fundos confirmados
     const est = p.estrutura.pivos;
@@ -115,7 +115,7 @@ export class Desenho {
         marcas.push({ time: x.tempo as UTCTimestamp, position: x.tipo === "H" ? "aboveBar" : "belowBar",
           color: c.tinta2, shape: "square", size: 1, text: `C${x.ordem}` });
       }
-      const ini = p.contexto?.inicio_tempo;
+      const ini = contexto?.inicio_tempo;
       if (ctx.comecou_antes && ini != null) {
         marcas.push({ time: ini as UTCTimestamp, position: "belowBar", color: c.tinta2, shape: "arrowUp", size: 1,
           text: "início do período" });

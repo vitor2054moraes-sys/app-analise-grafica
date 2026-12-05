@@ -29,9 +29,11 @@ from . import auditoria, banco
 from .contas import Bloqueado
 
 CATEGORIAS = {"preco": "Preço-alvo", "media": "Médias móveis", "regiao": "Regiões de liquidez",
-              "sr": "Suporte e resistência", "rastreador": "Rastreadores salvos"}
+              "sr": "Suporte e resistência", "medo": "Medo × ganância extremos", "rastreador": "Rastreadores salvos"}
 # tipo do alerta (alertas_media.tipo) → categoria; os avisos dos rastreadores são a categoria "rastreador"
-TIPO_CATEGORIA = {"simples": "media", "exponencial": "media", "regiao": "regiao", "sr": "sr", "preco": "preco"}
+TIPO_CATEGORIA = {"simples": "media", "exponencial": "media", "regiao": "regiao", "sr": "sr", "preco": "preco", "medo": "medo"}
+# (sessão 36) quem já escolheu os tipos NÃO ganha "medo" sozinho: o consentimento é por tipo (LGPD); quem nunca escolheu
+# (o padrão) recebe todos
 FUSO = ZoneInfo("America/Sao_Paulo")
 CODIGO_MIN = 30              # validade do código
 CODIGO_TENTATIVAS = 5        # erros por código (depois, peça outro)

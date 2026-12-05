@@ -175,7 +175,7 @@ async def uso_apagar(request: Request):
 # ------------------------------------------------------------------ alertas por e-mail: a escolha de cada pessoa (sessão 27)
 class PedidoAlertasEmail(BaseModel):
     ligado: bool | None = None
-    tipos: list[Literal["preco", "media", "regiao", "sr", "rastreador"]] | None = Field(None, max_length=5)
+    tipos: list[Literal["preco", "media", "regiao", "sr", "medo", "rastreador"]] | None = Field(None, max_length=6)
 
 
 @conta.get("/alertas-email", summary="Alertas por e-mail: se você recebe, o que recebe e se o endereço está confirmado")

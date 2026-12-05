@@ -424,10 +424,57 @@ def medo(texto: str) -> dict:
                                 fng_cripto=fng, dvol=dv)
     hist = an_medo.historico(d, a.dias_ano, vix=vix, fng_cripto=fng)
     return limpo({"ticker": a.ticker, "indice": an_medo.indice(comps), "componentes": comps, "historico": hist,
+                  "diario": an_medo.leitura(an_medo.serie_diaria(so_fechados(d, a), a.dias_ano, vix=vix, fng_cripto=fng)),
                   "faixas": [{"ate": lim, "nome": n} for lim, n in an_medo.FAIXAS], "avisos": avisos,
                   "nota": "0 = medo extremo, 100 = ganância extrema. Média simples dos componentes disponíveis. "
                           "O histórico usa só os componentes que têm série (opções e FINRA são a foto do dia). "
                           "Leitura descritiva do humor, não sinal validado."})
+
+
+# sessão 36: "escala medo × ganância por ativo na carteira" e o alerta de medo/ganância extremos
+NOTA_MEDO_DIARIO = (
+    "Medo × ganância diário: 0 = medo extremo, 100 = ganância extrema; abaixo de 25 = medo extremo, de 76 para cima = "
+    "ganância extrema. É o índice de cada FECHAMENTO só com os componentes que têm série (momentum, distância da máxima "
+    "de 52 semanas, volatilidade, fluxo estimado, VIX ou o Fear & Greed de cripto) — a linha do tempo da página do ativo; "
+    "a foto do dia das opções e do FINRA fica só lá. Leitura descritiva do humor, não sinal validado nem recomendação.")
+
+
+@memo_ttl(900)
+def medo_diario(texto: str) -> dict:
+    """O medo × ganância de cada fechamento de um ativo (carteira e alerta). Pregão aberto não entra: o valor do dia
+    só existe no fechamento, e o alerta não pisca para dentro e para fora do extremo durante o pregão."""
+    a = ativo(texto)
+    d = so_fechados(_diario(a.ticker), a)
+    vix = fng = None
+    if not (a.eh_b3 or a.sem_volume):   # as mesmas fontes de `medo` (a linha do tempo da página do ativo)
+        try:
+            vix = mercado.serie_fechamento("^VIX", ANOS)
+        except Exception:  # noqa: BLE001 — sem VIX, segue com os componentes do próprio ativo
+            vix = None
+    if a.eh_cripto:
+        try:
+            fng = mercado.medo_ganancia_cripto()
+        except Exception:  # noqa: BLE001
+            fng = None
+    serie = an_medo.serie_diaria(d, a.dias_ano, vix=vix, fng_cripto=fng)
+    fech = d["close"].reindex(serie.index)
+    return {"ticker": a.ticker, "serie": serie, "fechamento": fech, "leitura": an_medo.leitura(serie)}
+
+
+def medo_carteira(uid: str, cid: str) -> dict:
+    """A escala de cada ativo da carteira (rota própria: a tabela da carteira não espera por ela)."""
+    itens = [x["ticker"] for x in ac_carteira.ver(uid, cid)["itens"]]   # confere o dono
+
+    def um(t: str) -> tuple[str, dict]:
+        try:
+            return t, medo_diario(t)["leitura"]
+        except Exception as e:  # noqa: BLE001 — um ativo sem histórico não derruba os outros
+            return t, {"valor": None, "faixa": "Indisponível", "extremo": None, "motivo": type(e).__name__}
+
+    with ThreadPoolExecutor(6) as ex:
+        ativos = dict(ex.map(um, itens))
+    return limpo({"ativos": ativos, "faixas": [{"ate": lim, "nome": n} for lim, n in an_medo.FAIXAS],
+                  "nota": NOTA_MEDO_DIARIO})
 
 
 # ------------------------------------------------------------------ eventos
@@ -788,25 +835,46 @@ def padroes(texto: str, periodo: str) -> dict:
     if escala == "intraday" and periodo != "1m":
         res["aviso_escala"] = ("Probabilidades calibradas em barras de 60 min (o gráfico está em "
                                f"{precos.BARRAS_GRAFICO[periodo][0]}): use como referência aproximada.")
-    if res.get("disponivel"):
-        res["contexto"] = contexto_do_periodo(a, periodo, df)
     return limpo(res)
 
 
-# sessão 35: o tempo gráfico de cada período com histórico ANTES dele (intraday: o Yahoo guarda pouco para trás)
-INTERVALO_CONTEXTO = {"6m": "1d", "1a": "1d", "5a": "1wk", "10a": "1wk"}
+# sessões 35–36: o tempo gráfico de cada período com histórico ANTES dele (o 1 h guarda ~2 anos; 5 e 15 min, só 60 dias)
+INTERVALO_CONTEXTO = {"1m": "60m", "6m": "1d", "1a": "1d", "5a": "1wk", "10a": "1wk"}
+ESCALA_CALIBRACAO_CONTEXTO = {"60m": "intraday", "1d": "diario", "1wk": "semanal"}
 
 
-def contexto_do_periodo(a: Ativo, periodo: str, df: pd.DataFrame) -> dict:
-    """A figura GRANDE que atravessa o período, com um período de barras ANTES dele (pedido do usuário, sessão 35).
+def _carregar_contexto(t: str, intervalo: str) -> pd.DataFrame:
+    """As séries da calibração do contexto: as mesmas fontes da calibração fina (diário 10 anos, semanal dele, 60 min)."""
+    if intervalo == "60m":
+        return precos.intraday(t, "60m")
+    d = precos.diario(t, ANOS)
+    return an_padroes.semanal(d) if intervalo == "1wk" else d
 
+
+def calibracao_contexto(universo: str, intervalo: str, limiar: float, barras_periodo: int) -> dict | None:
+    tickers = UNIVERSO_CRIPTO if universo == "cripto" else CFG["universo"]["tickers"]
+    return an_padroes.calibracao_contexto_cacheada(
+        tickers, f"{universo}_{intervalo}", limiar, an_padroes.barras_tipicas(barras_periodo),
+        lambda t: _carregar_contexto(t, intervalo))
+
+
+@memo_ttl(300)
+def contexto(texto: str, periodo: str, limiar: float | None = None) -> dict:
+    """A figura GRANDE que atravessa o período, com um período de barras ANTES dele (pedidos do usuário, sessões 35–36).
+
+    Rota própria (princípio 6): trocar a escala não refaz a análise de agora, e a fonte fora vira aviso só aqui.
     Usa as MESMAS barras do gráfico completo (`_historico`): os pontos de antes do período caem em barras que o gráfico
-    mostra. Falha isolada: sem histórico, o contexto vira aviso e o resto da análise segue.
+    mostra. A proporção histórica é medida nesta escala (`calibracao_contexto`).
     """
+    a = ativo(texto)
+    validar_periodo(periodo)
+    if limiar is not None and limiar not in an_padroes.CONTEXTO_LIMIARES:
+        raise ValueError(f"escala do contexto inválida: use uma de {', '.join(f'{x:g}' for x in an_padroes.CONTEXTO_LIMIARES)}")
     intervalo = INTERVALO_CONTEXTO.get(periodo)
     if intervalo is None:
-        return {"disponivel": False, "motivo": "O contexto do período existe nos períodos de 6 meses a 10 anos (diário e "
-                                               "semanal): no intraday a fonte guarda pouco histórico para trás."}
+        return {"disponivel": False, "motivo": "O contexto do período existe no 1 h, no diário e no semanal (1 mês a 10 "
+                                               "anos): no 5 e no 15 min a fonte guarda só 60 dias para trás."}
+    df = _barras(a.ticker, periodo)
     try:
         hist = _historico(a.ticker, intervalo)
     except Exception:  # noqa: BLE001 — fonte fora: aviso só neste bloco
@@ -819,7 +887,24 @@ def contexto_do_periodo(a: Ativo, periodo: str, df: pd.DataFrame) -> dict:
         return {"disponivel": False, "motivo": "o histórico não cobre o período"}
     barras_periodo = len(hist) - pos
     corte = max(0, pos - barras_periodo)                 # um período a mais, para trás
-    return an_padroes.contexto(hist.iloc[corte:], pos - corte, intraday=False)
+    intraday = intervalo == "60m"
+    res = an_padroes.contexto(hist.iloc[corte:], pos - corte, intraday=intraday, limiar=limiar)
+    if not res.get("disponivel"):
+        return limpo(res)
+    try:
+        calib = calibracao_contexto(a.universo, intervalo, res["limiar_atr"], barras_periodo)
+    except Exception:  # noqa: BLE001 — sem calibração, a leitura segue e a proporção vira aviso
+        calib = None
+    base = (calib or {}).get("taxa_base_sobe", 0.5)
+    for f in res["figuras"]:
+        f["estatistica"] = an_padroes.estatistica_texto(f["tipo"], (calib or {}).get("figuras", {}).get(f["tipo"]), base,
+                                                        barreira_atr=res["metodo"]["barreira_atr"])
+    res["calibracao"] = {k: (calib or {}).get(k) for k in ("taxa_base_sobe", "n_base", "n_series")}
+    n_ser = (calib or {}).get("n_series") or 0
+    res["escala_calibracao"] = ESCALA_CALIBRACAO_CONTEXTO[intervalo]
+    res["universo"] = ((f"{n_ser} criptomoedas" if a.eh_cripto else f"{n_ser} ações dos EUA") if n_ser
+                       else "— calibração indisponível agora (fonte fora); tente de novo em instantes")
+    return limpo(res)
 
 
 # ------------------------------------------------------------------ movimentos parecidos (sessão 19)
@@ -962,7 +1047,14 @@ def _analisar_para_agenda(ticker: str, periodo: str) -> dict:
     # a agenda quer a leitura do momento, não a de 5 min atrás — esquece SÓ este ativo e período (revisão ECC 4.10:
     # antes limpava o cache da análise de todos os ativos de todo mundo)
     padroes.esquecer(ticker, periodo)
-    return padroes(ticker, periodo)
+    contexto.esquecer(ticker, periodo, None)
+    res = dict(padroes(ticker, periodo))                  # cópia: o dict do cache não é mexido
+    if res.get("disponivel"):
+        try:
+            res["contexto"] = contexto(ticker, periodo, None)   # sessão 35: o bilhete traz também o contexto do período
+        except Exception:  # noqa: BLE001 — sem contexto, o bilhete sai com a leitura de agora
+            pass
+    return res
 
 
 def _relatar_para_agenda(ag: dict) -> tuple[str, str]:

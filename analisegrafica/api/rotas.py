@@ -159,6 +159,11 @@ async def padroes(ticker: str, periodo: Periodo = "6m"):
     return await run_in_threadpool(s.padroes, ticker, periodo)
 
 
+@ativos.get("/contexto", summary="Contexto do período: a figura grande que atravessa o período (inclusive a de antes)")
+async def contexto(ticker: str, periodo: Periodo = "1a", limiar: float | None = Query(None, ge=2, le=8)):
+    return await run_in_threadpool(s.contexto, ticker, periodo, limiar)
+
+
 @mercado.get("/radar", summary="Fluxo estimado em setores e classes de ativo, nos 7 períodos")
 async def radar():
     return await run_in_threadpool(s.radar_fluxo)
@@ -331,10 +336,17 @@ class PedidoAlertaPreco(BaseModel):
     repetir: bool = False          # toda vez que chegar (no máximo uma por pregão), não só uma vez
 
 
+class PedidoAlertaMedo(BaseModel):
+    """Sessão 36: "alerta no medo extremo ou ganância extrema" — um ativo da carteira (ou todos) e quais extremos."""
+    ticker: str | None = Field(default=None, max_length=20)     # vazio = todos os ativos da carteira
+    lados: Literal["ambos", "medo", "ganancia"] = "ambos"
+
+
 class PedidoAlterarAlerta(BaseModel):
     ligado: bool | None = None
     margem: float | None = Field(default=None, ge=0, le=ac_alertas.MARGEM_MAX)
     repetir: bool | None = None    # só preço-alvo
+    lados: Literal["ambos", "medo", "ganancia"] | None = None   # só medo × ganância
 
 
 class PedidoVistos(BaseModel):
@@ -364,6 +376,19 @@ async def carteira_alerta_preco(cid: str, pedido: PedidoAlertaPreco, request: Re
             **(await run_in_threadpool(sa.situacao, _uid(request), cid))}
 
 
+@carteira.post("/{cid}/alertas/medo", dependencies=[Depends(exigir_app)], status_code=201,
+               summary="Cria um alerta de medo × ganância (avisa quando o índice do ativo entra no extremo)")
+async def carteira_alerta_medo(cid: str, pedido: PedidoAlertaMedo, request: Request):
+    r = await run_in_threadpool(ac_alertas.criar_medo, _uid(request), cid, (pedido.ticker or "").strip() or None, pedido.lados)
+    return {"criadas": r["criadas"], "ja_existiam": r["ja_existiam"],
+            **(await run_in_threadpool(sa.situacao, _uid(request), cid))}
+
+
+@carteira.get("/{cid}/medo", summary="Medo × ganância diário de cada ativo da carteira (0 = medo extremo, 100 = ganância extrema)")
+async def carteira_medo(cid: str, request: Request):
+    return await run_in_threadpool(s.medo_carteira, _uid(request), cid)
+
+
 alertas = APIRouter(prefix="/api/alertas", tags=["alertas"], dependencies=[papel("usuario")])
 
 
@@ -379,7 +404,8 @@ async def alertas_vistos(pedido: PedidoVistos, request: Request):
 
 @alertas.put("/{aid}", dependencies=[Depends(exigir_app)], summary="Liga/desliga um alerta ou muda a margem")
 async def alerta_alterar(aid: str, pedido: PedidoAlterarAlerta, request: Request):
-    return await run_in_threadpool(ac_alertas.alterar, _uid(request), aid, pedido.ligado, pedido.margem, pedido.repetir)
+    return await run_in_threadpool(ac_alertas.alterar, _uid(request), aid, pedido.ligado, pedido.margem, pedido.repetir,
+                                   pedido.lados)
 
 
 @alertas.delete("/{aid}", dependencies=[Depends(exigir_app)], summary="Apaga um alerta")

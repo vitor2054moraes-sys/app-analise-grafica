@@ -1,11 +1,11 @@
 import { useMedo } from "../../api/cliente";
-import type { Medo } from "../../api/tipos";
+import type { LeituraMedo, Medo } from "../../api/tipos";
 import { Estado, Painel } from "../../componentes/base";
 import { GraficoLinha } from "../../componentes/graficos";
 import { num } from "../../util/formato";
 
 // escala DIVERGENTE: vermelho (medo) ↔ cinza (neutro) ↔ azul (ganância)
-const FAIXAS = [
+export const FAIXAS = [
   { de: 0, ate: 25, nome: "Medo extremo", cor: "var(--venda)" },
   { de: 25, ate: 45, nome: "Medo", cor: "color-mix(in oklab, var(--venda) 50%, var(--eixo))" },
   { de: 45, ate: 56, nome: "Neutro", cor: "var(--eixo)" },
@@ -27,6 +27,28 @@ function Escala({ valor }: { valor: number }) {
   );
 }
 
+/** O número do medo × ganância TRUNCADO: 24,6 é medo extremo (< 25) e aparece 24, nunca "25" (que seria a faixa ao lado). */
+export const valorMedo = (v: number) => String(Math.floor(v));
+
+/** Sessão 36: a escala compacta da carteira — o número, a faixa (texto, nunca só a cor), a variação de 5 pregões e
+ *  uma barra fina com o marcador; o extremo leva ◆ no rótulo. */
+export function MiniMedo({ l }: { l: LeituraMedo | undefined }) {
+  if (!l) return <span className="apagado pequeno">…</span>;
+  if (l.valor == null) return <span className="apagado pequeno" title={l.motivo}>—</span>;
+  const v5 = l.variacao_5;
+  return (
+    <div className="mini-medo" title={`${l.faixa}: ${valorMedo(l.valor)} de 100 no fechamento de ${(l.data ?? "").split("-").reverse().join("/")}`
+      + (l.pregoes_na_faixa ? ` · há ${l.pregoes_na_faixa} pregão(ões) nesta faixa` : "")}>
+      <span className="num"><b>{valorMedo(l.valor)}</b> {l.extremo ? <b>◆ {l.faixa}</b> : l.faixa}
+        {v5 != null && <span className="apagado"> {v5 > 0 ? "▲" : v5 < 0 ? "▼" : "="}{Math.abs(v5).toFixed(0)}</span>}</span>
+      <div className="mini-escala" aria-hidden>
+        {FAIXAS.map((f) => <i key={f.nome} style={{ width: `${f.ate - f.de}%`, background: f.cor }} />)}
+        <b style={{ left: `${l.valor}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function Conteudo({ m }: { m: Medo }) {
   const v = m.indice.valor;
   if (v === null) return <p className="apagado">Sem componentes disponíveis.</p>;
@@ -43,6 +65,12 @@ function Conteudo({ m }: { m: Medo }) {
         </span>
       </div>
       <Escala valor={v} />
+      {m.diario?.valor != null && (
+        <p className="pequeno secundario" style={{ marginTop: 6 }}>
+          No fechamento de {(m.diario.data ?? "").split("-").reverse().join("/")}: <b className="num">{valorMedo(m.diario.valor)}</b> ({m.diario.faixa})
+          — só com os componentes que têm série; é o valor da carteira e do alerta de medo × ganância.
+        </p>
+      )}
 
       <h3>Componentes (0 = medo, 100 = ganância)</h3>
       <div>

@@ -151,6 +151,14 @@ table.dados tr:hover td { background: var(--superficie-2); }
 .escala-medo div { height: 100%; }
 .marcador-medo { position: relative; height: 14px; }
 .marcador-medo i { position: absolute; top: -2px; width: 3px; height: 16px; background: var(--tinta); border-radius: 2px; transform: translateX(-50%); }
+/* sessão 36: a escala compacta da carteira (mesmas faixas; marcador com anel da superfície sobre as cores) */
+.mini-medo { display: grid; gap: 3px; min-width: 120px; font-size: 12px; white-space: nowrap; }
+.mini-escala { position: relative; display: flex; gap: 2px; height: 6px; border-radius: 3px; }
+.mini-escala i { height: 100%; }
+.mini-escala i:first-child { border-radius: 3px 0 0 3px; }
+.mini-escala i:last-of-type { border-radius: 0 3px 3px 0; }
+.mini-escala b { position: absolute; top: -3px; width: 4px; height: 12px; background: var(--tinta); border-radius: 2px;
+  transform: translateX(-50%); box-shadow: 0 0 0 2px var(--superficie); }
 .componente { display: grid; grid-template-columns: 1fr 96px 44px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grade); }
 .componente .barra-fundo { height: 6px; background: var(--superficie-2); border-radius: 3px; position: relative; }
 .componente .barra-fundo i { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--tinta); }

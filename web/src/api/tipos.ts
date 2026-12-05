@@ -72,8 +72,14 @@ export interface Risco {
 export interface ComponenteMedo {
   chave: string; nome: string; grupo: "ativo" | "mercado"; pontuacao: number; valor: string; leitura: string; escala: string;
 }
+/** Sessão 36: o medo × ganância de cada FECHAMENTO (componentes com série) — o da carteira e do alerta. */
+export interface LeituraMedo {
+  valor: number | null; faixa: string; extremo: "medo" | "ganancia" | null; data?: string;
+  variacao_1?: number | null; variacao_5?: number | null; pregoes_na_faixa?: number; motivo?: string;
+}
+export interface MedoCarteira { ativos: Record<string, LeituraMedo>; faixas: { ate: number; nome: string }[]; nota: string }
 export interface Medo {
-  ticker: string;
+  ticker: string; diario?: LeituraMedo;
   indice: { valor: number | null; faixa: string; n_componentes: number; por_grupo?: { ativo: number | null; mercado: number | null } };
   componentes: ComponenteMedo[]; historico: Ponto[]; faixas: { ate: number; nome: string }[]; avisos: string[]; nota: string;
 }
@@ -290,15 +296,20 @@ export interface Figura {
 }
 // Contexto do período (sessão 35): a figura GRANDE que atravessa o período, inclusive a que começou antes dele.
 // Leitura em retrospecto, sem proporção histórica (figuras desse tamanho são poucas para medir).
-export interface FiguraContexto extends Omit<Figura, "estatistica" | "barreira"> {
+// Sessão 36: rota própria (/contexto), escala à mão e a proporção medida NESTA escala (barreira e horizonte escalados).
+export interface FiguraContexto extends Omit<Figura, "barreira"> {
   comecou_antes: boolean; inicio: string; reconhecivel_em: string; reconhecivel_tempo: number; resumo: string[];
 }
 export interface ContextoPeriodo {
-  disponivel: boolean; motivo?: string; figuras?: FiguraContexto[]; omitidas?: number; limiar_atr?: number;
-  pivos_no_periodo?: number; barras_antes?: number; inicio_periodo?: string; inicio_tempo?: number; nota?: string;
+  disponivel: boolean; motivo?: string; figuras?: FiguraContexto[]; omitidas?: number;
+  limiar_atr?: number; limiar_auto?: number; automatico?: boolean; limiares?: number[];
+  pivos_no_periodo?: number; barras_antes?: number; barras_periodo?: number; inicio_periodo?: string; inicio_tempo?: number;
+  metodo?: { limiar_zigzag_atr: number; barreira_atr: number; horizonte_barras: number };
+  calibracao?: { taxa_base_sobe: number | null; n_base: number | null; n_series: number | null };
+  escala_calibracao?: string; universo?: string; nota?: string;
 }
 export interface Padroes {
-  disponivel: boolean; motivo?: string; figuras: Figura[]; contexto?: ContextoPeriodo;
+  disponivel: boolean; motivo?: string; figuras: Figura[];
   estrutura: { pivos: { tempo: number; preco: number; tipo: "H" | "L"; rotulo: string; data: string }[]; veredito: string };
   calibracao: { taxa_base_sobe: number | null; n_base: number | null; n_series: number | null };
   metodo: { limiar_zigzag_atr: number; barreira_atr: number; horizonte_barras: number };
@@ -636,15 +647,18 @@ export interface UsoResumo {
 // ---------------------------------------------------------------- alertas da carteira: média (sessão 16) e região (sessão 17)
 /** "regiao" = região de liquidez; "sr" = suporte e resistência (sessão 25). Nos dois, `periodo` é a janela em MESES (3, 6 ou 12).
  *  "preco" = preço-alvo (sessão 27): `valor` = o alvo, `direcao` = sobe/cai, `periodo` = só o número do alvo. */
-export type TipoMedia = "simples" | "exponencial" | "regiao" | "sr" | "preco";
+export type TipoMedia = "simples" | "exponencial" | "regiao" | "sr" | "preco" | "medo";
 export type DirecaoAlvo = "sobe" | "cai";
+/** Sessão 36: quais extremos do medo × ganância avisam (no alerta tipo "medo", fica em `direcao`). */
+export type LadosMedo = "ambos" | "medo" | "ganancia";
 /** Um nível de suporte ou resistência: preço médio dos pivôs juntos, quantos pivôs (toques) e a distância do preço de agora. */
 export interface NivelSR { preco: number; toques: number; topos: number; fundos: number; ultimo: string; distancia: number }
 export type ComoChegou = "tocou_de_cima" | "tocou_de_baixo" | "cruzou_para_cima" | "cruzou_para_baixo" | "perto_de_cima" | "perto_de_baixo"
-  | "entrou_de_cima" | "entrou_de_baixo" | "atravessou_para_cima" | "atravessou_para_baixo" | "subiu_ate" | "caiu_ate";
+  | "entrou_de_cima" | "entrou_de_baixo" | "atravessou_para_cima" | "atravessou_para_baixo" | "subiu_ate" | "caiu_ate"
+  | "entrou_medo_extremo" | "entrou_ganancia_extrema";
 export interface RegraMedia {
   id: string; carteira_id: string; ticker: string | null; periodo: number; tipo: TipoMedia; margem: number; ligado: boolean; criado_em: string;
-  valor?: number | null; direcao?: DirecaoAlvo | null; disparado_em?: string | null;   // só no preço-alvo
+  valor?: number | null; direcao?: DirecaoAlvo | LadosMedo | null; disparado_em?: string | null;   // preço-alvo (e os extremos do medo)
   /** preço-alvo: avisa toda vez que chegar (no máximo 1 por pregão); `armado` = falso enquanto espera o preço voltar */
   repetir?: boolean; armado?: boolean;
 }
@@ -656,7 +670,9 @@ export interface MediaAgora {
   // só em suporte e resistência: o suporte mais perto abaixo, a resistência mais perto acima e qual foi alcançado hoje
   suporte?: NivelSR | null; resistencia?: NivelSR | null; n_niveis?: number; papel_hoje?: "suporte" | "resistencia"; toques_hoje?: number;
   // só no preço-alvo: o alvo, a direção e quando avisou (aí o alerta se desliga)
-  valor?: number; direcao?: DirecaoAlvo; disparado_em?: string | null; repetir?: boolean; armado?: boolean;
+  valor?: number; direcao?: DirecaoAlvo | LadosMedo; disparado_em?: string | null; repetir?: boolean; armado?: boolean;
+  // só no medo × ganância (media = o índice do último fechamento)
+  faixa_medo?: string; extremo?: "medo" | "ganancia" | null; data_medo?: string; variacao_5?: number | null; pregoes_na_faixa?: number;
 }
 export interface AtivoMedias { ticker: string; preco: number | null; pregao: string | null; minima: number | null; maxima: number | null; medias: MediaAgora[] }
 export interface AvisoMedia {
@@ -672,9 +688,10 @@ export interface AlertasCarteira {
 export interface AvisosMedia { disparos: AvisoMedia[]; nao_vistos: number; reter_dias: number }
 export interface PedidoAlertaMedia { periodos: number[]; tipo: TipoMedia; ticker: string | null; margem: number }
 export interface PedidoAlertaPreco { ticker: string; valor: number; direcao: DirecaoAlvo; repetir?: boolean }
+export interface PedidoAlertaMedo { ticker: string | null; lados: LadosMedo }
 
 // ---------------------------------------------------------------- alertas por e-mail: a escolha de cada pessoa (sessão 27)
-export type CategoriaEmail = "preco" | "media" | "regiao" | "sr" | "rastreador";
+export type CategoriaEmail = "preco" | "media" | "regiao" | "sr" | "medo" | "rastreador";
 export interface AlertasEmail {
   ligado: boolean; tipos: CategoriaEmail[]; confirmado: boolean; aguardando_codigo: boolean; desde: string | null;
   envios_hoje: number; limite_dia: number; ultimo_erro: string | null; admin: boolean;

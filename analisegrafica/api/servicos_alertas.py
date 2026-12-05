@@ -7,6 +7,9 @@
   ANTERIORES ao de agora (`analise/suporte_resistencia`).
 - Sessão 27: preço-alvo (tipo 'preco'; valor = o alvo, direcao = 'sobe'/'cai') — só a cotação, sem histórico; avisa uma
   vez e desliga (`acesso/alertas.disparar_preco`); só conta o que o preço fez depois de o alerta ser ligado.
+- Sessão 36: medo × ganância (tipo 'medo'; direcao = 'ambos'/'medo'/'ganancia') — o índice diário de cada FECHAMENTO
+  (`servicos.medo_diario`); avisa quando ele ENTRA no extremo, com a data do dia em que entrou: se o app estava fechado
+  nesse dia, o aviso sai na próxima conferência (até DIAS_ATRAS_MEDO). Só contam entradas depois de o alerta ser criado.
 
 Dados: barras diárias de 10 anos (`precos.diario`, o MESMO histórico das médias do gráfico, cache de 4 h) e o
 preço de agora com a faixa do dia pelas cotações em lote do Yahoo (sessão 15; ações, ETFs e criptos), cache de 5 min.
@@ -24,10 +27,11 @@ import pandas as pd
 from ..acesso import alertas as ac_alertas
 from ..acesso import carteira as ac_carteira
 from ..analise import alertas_media as am
-from ..analise import liquidez as an_liq, regioes_liquidez as an_reg, suporte_resistencia as an_sr
+from ..analise import liquidez as an_liq, medo as am_medo, regioes_liquidez as an_reg, suporte_resistencia as an_sr
 from ..ativos import sem_volume
 from ..dados import catalogo, precos
 from ..dados import valor_mercado as dd_vm
+from . import servicos
 from .servicos import limpo, memo_ttl
 
 log = logging.getLogger(__name__)
@@ -35,8 +39,12 @@ AVALIAR_MIN = 5
 LOTE_DO_TIPO = {"acoes": "acoes", "reits": "acoes", "etfs": "etfs", "renda_fixa": "etfs", "criptos": "criptos", "b3": "b3",
                 "moedas": "moedas"}
 AVISO = ("Aviso de condição (o preço chegou à média, à região, a um suporte/resistência ou ao preço-alvo que você "
-         "escolheu), não recomendação de compra ou venda. Suporte e resistência = onde o preço virou antes; não quer dizer "
-         "que vai virar de novo.")
+         "escolheu, ou o medo × ganância do ativo entrou no extremo), não recomendação de compra ou venda. Suporte e "
+         "resistência = onde o preço virou antes; não quer dizer que vai virar de novo. Medo ou ganância extremos descrevem "
+         "o humor; não dizem para onde o preço vai.")
+DIAS_ATRAS_MEDO = 7          # entradas no extremo até 7 dias atrás ainda viram aviso (app fechado naquele dia)
+LIMIAR_LADO = {"medo": 25, "ganancia": 76}   # o aviso guarda o lado em `periodo` (as bordas das faixas extremas)
+COMO_LADO = {"medo": "entrou_medo_extremo", "ganancia": "entrou_ganancia_extrema"}
 
 
 def _lote(t: str) -> str:
@@ -93,6 +101,48 @@ def _medir_preco(q: dict | None, r: dict) -> dict:
         return out | {"preco": None, "motivo": "sem cotação ao vivo agora"}
     return out | {"preco": q["preco"], "distancia": am.distancia(q["preco"], r["valor"]),
                   "lado": "acima" if q["preco"] >= r["valor"] else "abaixo"}
+
+
+def _medir_medo(t: str, r: dict) -> dict:
+    """Medo × ganância de um ativo agora (para a tela): o índice do último fechamento, a faixa e se entrou no extremo
+    nesse fechamento."""
+    out = {"media": None, "direcao": r.get("direcao") or "ambos"}
+    try:
+        md = servicos.medo_diario(t)
+    except Exception:  # noqa: BLE001 — sem histórico: a célula diz
+        return out | {"motivo": "sem histórico para o medo × ganância"}
+    le = md["leitura"]
+    if le.get("valor") is None:
+        return out | {"motivo": "índice indisponível"}
+    ult = am_medo.entradas_em_extremo(md["serie"].iloc[-2:])
+    hoje = COMO_LADO[ult[0]["lado"]] if ult and _vale(r, ult[0]["lado"]) else None
+    return out | {"media": le["valor"], "faixa_medo": le["faixa"], "extremo": le["extremo"], "data_medo": le["data"],
+                  "variacao_5": le.get("variacao_5"), "pregoes_na_faixa": le.get("pregoes_na_faixa"), "hoje": hoje}
+
+
+def _vale(r: dict, lado: str) -> bool:
+    return (r.get("direcao") or "ambos") in ("ambos", lado)
+
+
+def _avaliar_medo(r: dict, t: str, hoje: pd.Timestamp | None = None) -> int:
+    """Grava um aviso por ENTRADA no extremo (dia em que entrou), desde a criação do alerta e até DIAS_ATRAS_MEDO dias."""
+    try:
+        md = servicos.medo_diario(t)
+    except Exception:  # noqa: BLE001 — sem histórico agora: tenta na próxima volta
+        return 0
+    hoje = pd.Timestamp(hoje or pd.Timestamp.now().normalize())
+    criado = pd.Timestamp(str(r.get("criado_em") or "")[:10]) if r.get("criado_em") else hoje
+    desde = max(criado, hoje - pd.Timedelta(days=DIAS_ATRAS_MEDO))
+    novos = 0
+    for e in am_medo.entradas_em_extremo(md["serie"], desde=desde):
+        if not _vale(r, e["lado"]):
+            continue
+        preco = md["fechamento"].get(e["data"])
+        novos += ac_alertas.registrar_disparo(r["usuario_id"], {**r, "periodo": LIMIAR_LADO[e["lado"]]}, t,
+                                              e["data"].strftime("%Y-%m-%d"), e["valor"],
+                                              float(preco) if preco is not None and pd.notna(preco) else 0.0,
+                                              COMO_LADO[e["lado"]])
+    return novos
 
 
 def _medir(diario: pd.DataFrame | None, q: dict | None, periodo: int, tipo: str, margem: float, ticker: str = "") -> dict:
@@ -192,13 +242,13 @@ def situacao(uid: str, cid: str) -> dict:
                 por_ativo[t].append(r)
     # cotação de TODOS os ativos (sessão 27: o formulário do preço-alvo mostra o preço de agora); histórico só dos que
     # têm alerta de média, região ou suporte/resistência
-    com_historico = tuple(sorted(t for t, rs in por_ativo.items() if any(r["tipo"] != "preco" for r in rs)))
+    com_historico = tuple(sorted(t for t, rs in por_ativo.items() if any(r["tipo"] not in ("preco", "medo") for r in rs)))
     dados = _mercado(tuple(sorted(itens)), com_historico) if itens else {"cotacoes": {}, "diarios": {}}
     linhas = []
     for t in itens:
         q = dados["cotacoes"].get(t)
         medias = [{"periodo": r["periodo"], "tipo": r["tipo"], "margem": r["margem"], "ligado": r["ligado"],
-                   **(_medir_preco(q, r) if r["tipo"] == "preco"
+                   **(_medir_preco(q, r) if r["tipo"] == "preco" else _medir_medo(t, r) if r["tipo"] == "medo"
                       else _medir(dados["diarios"].get(t), q, r["periodo"], r["tipo"], r["margem"], t))}
                   for r in sorted(por_ativo[t], key=lambda r: (r["tipo"] == "preco", -(r["valor"] or r["periodo"]), r["tipo"]))]
         linhas.append({"ticker": t, "preco": q["preco"] if q else None, "pregao": q["data"] if q else None,
@@ -218,7 +268,7 @@ def avaliar_uma_vez() -> dict:
     if not regras:
         return {"regras": 0, "ativos": 0, "novos": 0}
     tickers = tuple(sorted({t for r in regras for t in r["tickers"]}))
-    com_historico = tuple(sorted({t for r in regras if r["tipo"] != "preco" for t in r["tickers"]}))
+    com_historico = tuple(sorted({t for r in regras if r["tipo"] not in ("preco", "medo") for t in r["tickers"]}))
     dados = _mercado(tickers, com_historico)
     novos = 0
     for r in regras:
@@ -226,6 +276,9 @@ def avaliar_uma_vez() -> dict:
             q = dados["cotacoes"].get(t)
             if r["tipo"] == "preco":
                 novos += _avaliar_preco(r, t, q)
+                continue
+            if r["tipo"] == "medo":
+                novos += _avaliar_medo(r, t)
                 continue
             med = _medir(dados["diarios"].get(t), q, r["periodo"], r["tipo"], r["margem"], t)
             if not med.get("hoje"):

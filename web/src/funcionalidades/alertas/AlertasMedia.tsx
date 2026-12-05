@@ -4,14 +4,16 @@
 // regras (um ativo ou todos); o servidor confere a cada 5 min com o app aberto e grava UM aviso por ativo, média (ou
 // janela da região) e dia. Sessão 27: preço-alvo ("como exemplo, valor de um ativo chegou x") — avisa UMA vez quando o
 // ativo sobe (ou cai) até o valor e se desliga — ou, com "toda vez que chegar", avisa de novo depois de o preço voltar para
-// o outro lado do alvo (no máximo um aviso por pregão). O aviso descreve uma condição; não diz o que fazer.
+// o outro lado do alvo (no máximo um aviso por pregão). Sessão 36: medo × ganância ("alerta no medo extremo ou ganância
+// extrema") — avisa quando o índice diário do ativo ENTRA no extremo. O aviso descreve uma condição; não diz o que fazer.
 // Cores: nada de verde/vermelho (só o Valor de mercado usa); lado com ▲/▼ e sinal; "chegou hoje" com ícone + rótulo.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAlertasCarteira, useAvisosMedia, useMutacoesAlertas } from "../../api/cliente";
-import type { AlertasCarteira, AvisoMedia, ComoChegou, DirecaoAlvo, MediaAgora, NivelSR, RegraMedia, TipoMedia } from "../../api/tipos";
+import type { AlertasCarteira, AvisoMedia, ComoChegou, DirecaoAlvo, LadosMedo, MediaAgora, NivelSR, RegraMedia, TipoMedia } from "../../api/tipos";
 import { Painel } from "../../componentes/base";
 import { data, moedaDe, pct, precoDe, precoEm } from "../../util/formato";
 import { ondeEsta } from "../liquidez/PainelRegioes";
+import { valorMedo } from "../medo/PainelMedo";
 
 const SUGERIDAS = [200, 100, 56, 50, 21, 9];
 const MARGENS = [0, 0.5, 1, 2];
@@ -19,9 +21,9 @@ const JANELA: Record<number, string> = { 3: "3 meses", 6: "6 meses", 12: "1 ano"
 /** Nome curto da regra: MM200, MME21, região 6m. (Na região, `periodo` = janela do perfil em meses.) */
 const janelaCurta = (periodo: number) => (periodo === 12 ? "1 ano" : `${periodo}m`);
 export const nomeMedia = (periodo: number, tipo: TipoMedia) =>
-  tipo === "preco" ? "preço-alvo" : tipo === "regiao" ? `região de liquidez (${janelaCurta(periodo)})`
+  tipo === "medo" ? "medo × ganância" : tipo === "preco" ? "preço-alvo" : tipo === "regiao" ? `região de liquidez (${janelaCurta(periodo)})`
     : tipo === "sr" ? `suporte/resistência (${janelaCurta(periodo)})` : `${tipo === "simples" ? "MM" : "MME"}${periodo}`;
-const cabecalho = (periodo: number, tipo: TipoMedia) => (tipo === "preco" ? "Preço-alvo" : tipo === "regiao" ? `Região ${periodo === 12 ? "1a" : `${periodo}m`}`
+const cabecalho = (periodo: number, tipo: TipoMedia) => (tipo === "medo" ? "Medo × ganância" : tipo === "preco" ? "Preço-alvo" : tipo === "regiao" ? `Região ${periodo === 12 ? "1a" : `${periodo}m`}`
   : tipo === "sr" ? `Suporte/resist. ${periodo === 12 ? "1a" : `${periodo}m`}` : nomeMedia(periodo, tipo));
 
 const FRASE: Record<ComoChegou, (m: string) => string> = {
@@ -37,13 +39,18 @@ const FRASE: Record<ComoChegou, (m: string) => string> = {
   atravessou_para_baixo: (m) => `atravessou a ${m} para baixo`,
   subiu_ate: (m) => `subiu até o ${m}`,
   caiu_ate: (m) => `caiu até o ${m}`,
+  entrou_medo_extremo: () => "entrou em medo extremo",
+  entrou_ganancia_extrema: () => "entrou em ganância extrema",
 };
 const CURTO: Record<ComoChegou, string> = {
   tocou_de_cima: "tocou por cima", tocou_de_baixo: "tocou por baixo", cruzou_para_cima: "cruzou para cima",
   cruzou_para_baixo: "cruzou para baixo", perto_de_cima: "perto, por cima", perto_de_baixo: "perto, por baixo",
   entrou_de_cima: "entrou por cima", entrou_de_baixo: "entrou por baixo", atravessou_para_cima: "atravessou para cima",
   atravessou_para_baixo: "atravessou para baixo", subiu_ate: "subiu até o alvo", caiu_ate: "caiu até o alvo",
+  entrou_medo_extremo: "entrou em medo extremo", entrou_ganancia_extrema: "entrou em ganância extrema",
 };
+/** medo × ganância: quais extremos avisam */
+const LADOS: Record<LadosMedo, string> = { ambos: "medo extremo ou ganância extrema", medo: "só medo extremo", ganancia: "só ganância extrema" };
 
 // suporte e resistência: o papel sai de onde o preço veio (de cima = suporte; de baixo = resistência)
 const FRASE_SR: Partial<Record<ComoChegou, string>> = {
@@ -52,17 +59,18 @@ const FRASE_SR: Partial<Record<ComoChegou, string>> = {
   cruzou_para_cima: "rompeu a resistência para cima", perto_de_baixo: "chegou perto da resistência, por baixo",
 };
 const fraseAviso = (a: { como: ComoChegou; periodo: number; tipo: TipoMedia }) =>
-  a.tipo === "preco" ? `${a.como === "caiu_ate" ? "caiu" : "subiu"} até o preço-alvo`
+  a.tipo === "medo" ? CURTO[a.como] : a.tipo === "preco" ? `${a.como === "caiu_ate" ? "caiu" : "subiu"} até o preço-alvo`
   : a.tipo === "sr" ? `${FRASE_SR[a.como] ?? CURTO[a.como]} (pivôs de ${JANELA[a.periodo] ?? `${a.periodo} meses`})` : FRASE[a.como](nomeMedia(a.periodo, a.tipo));
 
 export const textoAviso = (a: AvisoMedia) =>
-  a.tipo === "preco" ? `${a.ticker} ${a.como === "caiu_ate" ? "caiu" : "subiu"} até o seu preço-alvo de ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)} (preço ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.preco)})`
+  a.tipo === "medo" ? `${a.ticker} entrou em ${a.como === "entrou_medo_extremo" ? "MEDO EXTREMO" : "GANÂNCIA EXTREMA"} no medo × ganância (${valorMedo(a.media)} de 100 no fechamento de ${data(a.dia)})`
+  : a.tipo === "preco" ? `${a.ticker} ${a.como === "caiu_ate" ? "caiu" : "subiu"} até o seu preço-alvo de ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)} (preço ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.preco)})`
   : a.tipo === "sr" ? `${a.ticker} ${fraseAviso(a)} (nível ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}; preço ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.preco)})`
   : a.tipo === "regiao" && a.faixa_de != null
     ? `${a.ticker} ${FRASE[a.como](nomeMedia(a.periodo, a.tipo))} (região ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.faixa_de)} – ${precoDe(a.ticker)(a.faixa_ate)}; preço ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.preco)})`
     : `${a.ticker} ${FRASE[a.como](nomeMedia(a.periodo, a.tipo))} (média ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}; preço ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.preco)})`;
 const nivelAviso = (a: AvisoMedia) =>
-  a.tipo === "preco" ? `alvo ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}` : a.tipo === "regiao" && a.faixa_de != null ? `região ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.faixa_de)} – ${precoDe(a.ticker)(a.faixa_ate)}`
+  a.tipo === "medo" ? `índice ${valorMedo(a.media)} de 100` : a.tipo === "preco" ? `alvo ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}` : a.tipo === "regiao" && a.faixa_de != null ? `região ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.faixa_de)} – ${precoDe(a.ticker)(a.faixa_ate)}`
     : a.tipo === "sr" ? `nível ${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}` : `${moedaDe(a.ticker)} ${precoDe(a.ticker)(a.media)}`;
 const quando = (ts: number) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -226,6 +234,39 @@ function FormJanela({ d, cid, tipo }: { d: AlertasCarteira; cid: string; tipo: "
   );
 }
 
+function FormMedo({ d, cid }: { d: AlertasCarteira; cid: string }) {
+  const { criarMedo } = useMutacoesAlertas();
+  const [alvo, setAlvo] = useState("");
+  const [lados, setLados] = useState<LadosMedo>("ambos");
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    criarMedo.mutate({ cid, ticker: alvo || null, lados });
+  };
+  return (
+    <form className="form-alerta" onSubmit={enviar} aria-label="Alerta de medo × ganância">
+      <div className="linha-form">
+        <span className="rotulo" title="O índice de cada fechamento: 0 = medo extremo, 100 = ganância extrema; abaixo de 25 = medo extremo, de 76 para cima = ganância extrema">
+          Avisar quando o <b>medo × ganância</b> entrar em</span>
+        <div role="group" aria-label="Quais extremos avisam" className="grupo-ferr">
+          {(Object.keys(LADOS) as LadosMedo[]).map((l) => (
+            <button key={l} type="button" className="chip" aria-pressed={lados === l} onClick={() => setLados(l)}>{LADOS[l]}</button>
+          ))}
+        </div>
+        <span className="rotulo">Ativo</span>
+        <select value={alvo} onChange={(e) => setAlvo(e.target.value)} aria-label="Para qual ativo (medo × ganância)">
+          <option value="">Todos da carteira (inclusive os que entrarem depois)</option>
+          {d.ativos.map((a) => <option key={a.ticker} value={a.ticker}>{a.ticker}</option>)}
+        </select>
+        <button className="botao primario" type="submit" disabled={criarMedo.isPending || !d.ativos.length}>Criar alerta de medo × ganância</button>
+      </div>
+      {criarMedo.data && (
+        <p className="pequeno" role="status">{criarMedo.data.criadas ? "Alerta de medo × ganância criado." : "Esse alerta já existia: os extremos foram atualizados."}</p>
+      )}
+      {criarMedo.error && <div className="erro pequeno" role="alert">{(criarMedo.error as Error).message}</div>}
+    </form>
+  );
+}
+
 function Regras({ regras }: { regras: RegraMedia[] }) {
   const { alterar, apagar } = useMutacoesAlertas();
   if (!regras.length) return <p className="nota">Nenhum alerta nesta carteira ainda. Escolha um preço-alvo, as médias (a região de liquidez, ou suporte e resistência) acima e clique em “Criar”.</p>;
@@ -244,6 +285,8 @@ function Regras({ regras }: { regras: RegraMedia[] }) {
                         avisou em {quando(Date.parse(r.disparado_em))}
                         {!r.ligado ? " · ligue para avisar de novo" : ` · espera o preço voltar para ${r.direcao === "cai" ? "cima" : "baixo"} do alvo`}
                       </span>)}</>
+                : r.tipo === "medo"
+                ? <><b>Medo × ganância</b> <span className="apagado pequeno">ao entrar no extremo</span></>
                 : r.tipo === "regiao"
                 ? <><b>Região de liquidez</b> <span className="apagado pequeno">perfil de {JANELA[r.periodo] ?? `${r.periodo} meses`}</span></>
                 : r.tipo === "sr" ? <><b>Suporte e resistência</b> <span className="apagado pequeno">topos e fundos de {JANELA[r.periodo] ?? `${r.periodo} meses`}</span></>
@@ -253,6 +296,11 @@ function Regras({ regras }: { regras: RegraMedia[] }) {
                           onChange={(e) => alterar.mutate({ id: r.id, repetir: e.target.value === "sempre" })}>
                     <option value="uma">uma vez</option>
                     <option value="sempre">toda vez que chegar</option>
+                  </select>
+                : r.tipo === "medo"
+                ? <select value={(r.direcao as LadosMedo) ?? "ambos"} disabled={alterar.isPending} aria-label={`Quais extremos avisam (${r.ticker ?? "todos"})`}
+                          onChange={(e) => alterar.mutate({ id: r.id, lados: e.target.value as LadosMedo })}>
+                    {(Object.keys(LADOS) as LadosMedo[]).map((l) => <option key={l} value={l}>{LADOS[l]}</option>)}
                   </select>
                 : r.margem ? `a até ${String(r.margem).replace(".", ",")}%` : "ao tocar"}</td>
               <td><label className="pequeno"><input type="checkbox" checked={r.ligado} disabled={alterar.isPending}
@@ -305,10 +353,24 @@ function CelulaSR({ m, t }: { m: MediaAgora; t: string }) {
   );
 }
 
+function CelulaMedo({ m }: { m: MediaAgora }) {
+  const v5 = m.variacao_5;
+  return (
+    <td className="num">
+      <b>{valorMedo(m.media ?? 0)}</b> {m.extremo ? <b>◆ {m.faixa_medo}</b> : m.faixa_medo}
+      {v5 != null && <span className="apagado pequeno" title="Variação em 5 pregões"> {v5 > 0 ? "▲" : v5 < 0 ? "▼" : "="}{Math.abs(v5).toFixed(0)}</span>}
+      <br /><span className="apagado pequeno">fechamento de {data(m.data_medo)} · avisa {LADOS[(m.direcao as LadosMedo) ?? "ambos"] ?? "nos extremos"}</span>
+      {m.hoje && <><br /><span className="selo-media" title="Entrou no extremo neste fechamento">● {CURTO[m.hoje]} neste fechamento</span></>}
+      {!m.ligado && <><br /><span className="apagado pequeno">(alerta desligado)</span></>}
+    </td>
+  );
+}
+
 function Celula({ m, t }: { m: MediaAgora | undefined; t: string }) {
   const mo = moedaDe(t), pr = precoDe(t);
   if (!m) return <td className="apagado">—</td>;
   if (m.media == null) return <td className="apagado pequeno">{m.motivo}</td>;
+  if (m.tipo === "medo") return <CelulaMedo m={m} />;
   if (m.tipo === "regiao") return <CelulaRegiao m={m} t={t} />;
   if (m.tipo === "sr") return <CelulaSR m={m} t={t} />;
   return (
@@ -345,7 +407,7 @@ function Situacao({ d, abrir }: { d: AlertasCarteira; abrir: (t: string) => void
   const colunas = useMemo(() => {
     const vistas = new Map<string, { periodo: number; tipo: TipoMedia }>();
     d.ativos.forEach((a) => a.medias.forEach((m) => { if (m.tipo !== "preco") vistas.set(`${m.tipo}${m.periodo}`, { periodo: m.periodo, tipo: m.tipo }); }));
-    const ordem = (x: { periodo: number; tipo: TipoMedia }) => (x.tipo === "regiao" ? 1 : x.tipo === "sr" ? 2 : 0);   // médias, regiões, suporte/resistência
+    const ordem = (x: { periodo: number; tipo: TipoMedia }) => (x.tipo === "regiao" ? 1 : x.tipo === "sr" ? 2 : x.tipo === "medo" ? 3 : 0);   // médias, regiões, suporte/resistência, medo
     return [...vistas.values()].sort((a, b) => ordem(a) - ordem(b) || b.periodo - a.periodo || a.tipo.localeCompare(b.tipo));
   }, [d]);
   if (!colunas.length && !temAlvo) return null;
@@ -376,8 +438,8 @@ export function PainelAlertasCarteira({ cid, abrir }: { cid: string; abrir: (t: 
   const q = useAlertasCarteira(cid);
   const d = q.data;
   return (
-    <Painel titulo="Alertas: preço-alvo, médias, região de liquidez e suporte e resistência"
-            subtitulo={`Aviso quando o preço chega ao preço-alvo que você escolheu, a uma média móvel, a uma região de liquidez ou a um suporte/resistência · conferido a cada ${d?.avaliar_min ?? 5} min com o app aberto · só você vê (e no seu e-mail, se você ligar em Alertas → Receber por e-mail)`}>
+    <Painel titulo="Alertas: preço-alvo, médias, região de liquidez, suporte e resistência e medo × ganância"
+            subtitulo={`Aviso quando o preço chega ao preço-alvo que você escolheu, a uma média móvel, a uma região de liquidez ou a um suporte/resistência, ou quando o medo × ganância entra no extremo · conferido a cada ${d?.avaliar_min ?? 5} min com o app aberto · só você vê (e no seu e-mail, se você ligar em Alertas → Receber por e-mail)`}>
       {q.isLoading && <p className="apagado">Carregando as médias dos ativos (a primeira vez baixa o histórico de cada um)…</p>}
       {q.error && <div className="erro" role="alert">Não foi possível carregar os alertas: {(q.error as Error).message}</div>}
       {d && (
@@ -387,6 +449,7 @@ export function PainelAlertasCarteira({ cid, abrir }: { cid: string; abrir: (t: 
           <FormNovo d={d} cid={cid} />
           <FormJanela d={d} cid={cid} tipo="regiao" />
           <FormJanela d={d} cid={cid} tipo="sr" />
+          <FormMedo d={d} cid={cid} />
           <Regras regras={d.regras} />
           <Situacao d={d} abrir={abrir} />
           {d.avisos.length > 0 && (
@@ -407,7 +470,10 @@ export function PainelAlertasCarteira({ cid, abrir }: { cid: string; abrir: (t: 
             (um topo rompido passa a ser suporte); “chegou” = como na média. Preço-alvo = avisa UMA vez quando o preço de
             agora, ou a máxima (mínima) do pregão depois de o alerta ser ligado, chega ao valor; aí o alerta se desliga — ou, com
             “toda vez que chegar” (↻), avisa de novo depois de o preço voltar para o outro lado do alvo, no máximo uma vez por
-            pregão. Um
+            pregão. Medo × ganância = o índice de cada FECHAMENTO do ativo (só os componentes que têm série; o mesmo da
+            coluna da carteira): avisa quando ele ENTRA em medo extremo (abaixo de 25) ou ganância extrema (76 ou mais) —
+            ficar lá por semanas é um aviso só, sair e voltar é outro; se o app estava fechado no dia, o aviso sai depois
+            com a data em que entrou (até 7 dias); só conta o que aconteceu depois de o alerta ser criado. Um
             aviso por ativo, média (ou janela) e dia; os avisos ficam 90 dias.
             {" "}{d.aviso}
           </p>

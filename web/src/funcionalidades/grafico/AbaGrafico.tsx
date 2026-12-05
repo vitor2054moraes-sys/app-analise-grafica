@@ -5,7 +5,7 @@ import {
   type IChartApi, type IPriceLine, type ISeriesApi, type MouseEventParams, type SeriesMarker, type SeriesType, type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useAnalogos, useComparar, useGraficoCompleto, useIguais, usePadroes, usePosEvento, useRegioesLiquidez } from "../../api/cliente";
+import { useAnalogos, useComparar, useContexto, useGraficoCompleto, useIguais, usePadroes, usePosEvento, useRegioesLiquidez } from "../../api/cliente";
 import { LateralEventos, SIGLA } from "../eventos/LateralEventos";
 import type { Intervalo, Janela, Periodo, Vela } from "../../api/tipos";
 import { Chips, Painel } from "../../componentes/base";
@@ -167,6 +167,7 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
   const [escolhendo, setEscolhendo] = useState(false);
   const [sel, setSel] = useState(0);
   const [selCtx, setSelCtx] = useState<number | null>(null);   // figura do contexto do período desenhada (sessão 35)
+  const [limiarCtx, setLimiarCtx] = useState<number | null>(null);   // escala do contexto à mão; null = automática (sessão 36)
   const [agendar, setAgendar] = useState(false);
 
   // período, análise, comparação e inversão na URL: a tela pode ser salva/compartilhada
@@ -196,6 +197,7 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
   const g = useGraficoCompleto(ticker, intervalo);
   const pd = usePadroes(ticker, periodoAnalise ?? "6m", analise && !replay && !!periodoAnalise);
   const ana = useAnalogos(ticker, periodoAnalise ?? "6m", analise && !replay && !!periodoAnalise);
+  const ctxQ = useContexto(ticker, periodoAnalise ?? "1a", limiarCtx, analise && !replay && !!periodoAnalise);
   const cmp = useComparar(ticker, com, intervalo, janela);
   const pe = usePosEvento(ticker);
   const rg = useRegioesLiquidez(ticker, mesesRegiao, regioesAtivas);
@@ -392,14 +394,14 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
   useEffect(() => {
     if (!desenho.current || !cores) return;
     if (!analise || replay || !pd.data?.disponivel) { desenho.current.limpar(); return; }
-    const ctx = selCtx != null ? pd.data.contexto?.figuras?.[selCtx] : undefined;
-    desenho.current.desenhar(pd.data, pd.data.figuras[sel], cores, ctx);
-  }, [analise, replay, pd.data, sel, selCtx, cores, d, versao]);
+    const ctx = selCtx != null ? ctxQ.data?.figuras?.[selCtx] : undefined;
+    desenho.current.desenhar(pd.data, pd.data.figuras[sel], cores, ctx, ctxQ.data);
+  }, [analise, replay, pd.data, sel, selCtx, ctxQ.data, cores, d, versao]);
 
   // ao escolher uma figura do contexto, o gráfico abre do 1º ponto dela até a última barra (ela pode começar antes do período)
   useEffect(() => {
     const ch = chart.current;
-    const ctx = selCtx != null ? pd.data?.contexto?.figuras?.[selCtx] : undefined;
+    const ctx = selCtx != null ? ctxQ.data?.figuras?.[selCtx] : undefined;
     if (!ch || !ctx || !mostradas.length) return;
     const de = ctx.pivos[0].tempo, ate = mostradas[mostradas.length - 1].time;
     const folga = Math.max(86_400, (ate - de) * 0.05);
@@ -568,7 +570,8 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
     return () => window.removeEventListener("keydown", tecla);
   });
 
-  useEffect(() => { setSel(0); setSelCtx(null); }, [ticker, intervalo]);
+  useEffect(() => { setSel(0); setSelCtx(null); setLimiarCtx(null); }, [ticker, intervalo]);
+  useEffect(() => setSelCtx(null), [limiarCtx]);     // outra escala = outras figuras
   useEffect(() => { setReplay(null); setEscolhendo(false); setPendente(null); }, [intervalo]);
 
   const escolherJanela = (j: Janela) => {
@@ -679,6 +682,8 @@ export function AbaGrafico({ ticker, tema, agendar: podeAgendar = false }: { tic
       {com && <PainelComparacao ticker={ticker.toUpperCase()} q={cmp} fechar={() => setCom(null)} />}
 
       {analise && !replay && <PainelAnalise p={pd.data} carregando={pd.isLoading} erro={pd.error} sel={sel} setSel={setSel}
+                                            contexto={ctxQ.data} carregandoCtx={ctxQ.isFetching} erroCtx={ctxQ.error}
+                                            limiarCtx={limiarCtx} setLimiarCtx={setLimiarCtx}
                                             selCtx={selCtx} setSelCtx={setSelCtx}
                                             analogos={ana.data} carregandoAnalogos={ana.isLoading} erroAnalogos={ana.error} />}
 

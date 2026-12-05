@@ -76,7 +76,7 @@ def test_cliente_liga_confirma_e_recebe_so_o_que_escolheu(cliente):
     cli, uid, cid = cliente
     e = cli.get("/api/conta/alertas-email").json()
     assert (e["ligado"], e["liberado"], e["confirmado"], e["admin"]) == (False, True, False, False)
-    assert e["tipos"] == ["preco", "media", "regiao", "sr", "rastreador"]          # padrão: tudo marcado, mas desligado
+    assert e["tipos"] == ["preco", "media", "regiao", "sr", "medo", "rastreador"]          # padrão: tudo marcado, mas desligado
     _aviso_media(uid, cid, 21, ts_ms=int((time.time() - 120) * 1000))              # de ANTES do consentimento
     e = _ligar_e_confirmar(cli, tipos=["preco"])
     assert e["ligado"] and e["confirmado"] and e["tipos"] == ["preco"]

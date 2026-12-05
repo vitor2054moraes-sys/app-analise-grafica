@@ -16,6 +16,11 @@
   lado do alvo (`alvo_rearmado`), e no máximo um aviso por pregão (`disparado_dia`; o número do alvo fica o mesmo, e o
   aviso é único por número e dia). Assim o preço oscilando em cima do alvo não vira um aviso a cada 5 minutos.
   (A tabela continua `alertas_media` por compatibilidade com os bancos da sessão 16.)
+- Sessão 36, medo × ganância: "adicione um alerta para essa escala no medo extremo ou ganância extrema". `tipo` = 'medo';
+  `periodo` = 1 (uma regra por ativo, ou '*', por carteira); `direcao` = quais extremos: 'ambos', 'medo' (só medo
+  extremo) ou 'ganancia' (só ganância extrema). Avisa quando o índice diário ENTRA no extremo (no dia anterior não
+  estava); ficar lá por semanas é UM aviso, sair e voltar é outro. O aviso guarda o lado em `periodo` (25 = medo
+  extremo, 76 = ganância extrema — as bordas da faixa), o índice em `media` e o fechamento em `preco`.
 
 Cada regra é de UMA carteira, vale para um ativo dela ou para todos ('*') e tem uma margem (0 = só ao tocar).
 O aviso descreve uma CONDIÇÃO ("chegou à MM200 vindo de cima"); não é recomendação de compra ou venda.
@@ -34,7 +39,8 @@ from datetime import date, datetime, timedelta, timezone
 from . import banco
 from .carteira import CarteiraNaoEncontrada
 
-TIPOS = ("simples", "exponencial", "regiao", "sr", "preco")
+TIPOS = ("simples", "exponencial", "regiao", "sr", "preco", "medo")
+LADOS_MEDO = ("ambos", "medo", "ganancia")   # medo × ganância: quais extremos avisam
 DIRECOES = ("sobe", "cai")   # preço-alvo: avisar quando SUBIR até o alvo ou quando CAIR até ele
 VALOR_MAX = 10_000_000.0     # na moeda do ativo (US$, ou R$ na B3) — teto do preço-alvo (só contra erro de digitação)
 EM_MESES = ("regiao", "sr")   # nesses, `periodo` é a janela em meses (não os dias de uma média)
@@ -46,7 +52,8 @@ MAX_PERIODOS_POR_PEDIDO = 6
 RETER_DIAS = 90
 COMO = ("tocou_de_cima", "tocou_de_baixo", "cruzou_para_cima", "cruzou_para_baixo", "perto_de_cima", "perto_de_baixo",
         "entrou_de_cima", "entrou_de_baixo", "atravessou_para_cima", "atravessou_para_baixo",
-        "subiu_ate", "caiu_ate")   # sessão 27: preço-alvo
+        "subiu_ate", "caiu_ate",   # sessão 27: preço-alvo
+        "entrou_medo_extremo", "entrou_ganancia_extrema")   # sessão 36: medo × ganância
 
 
 class AlertaNaoEncontrado(LookupError):
@@ -75,6 +82,8 @@ def validar(periodos, tipo: str, margem) -> tuple[list[int], str, float]:
                          "(suporte e resistência) ou 'preco' (preço-alvo)")
     if tipo == "preco":
         raise ValueError("o alerta de preço-alvo é criado com o valor e a direção (criar_preco)")
+    if tipo == "medo":
+        raise ValueError("o alerta de medo × ganância é criado com os extremos que avisam (criar_medo)")
     try:
         ps = sorted({int(p) for p in periodos}, reverse=True)
         m = float(margem or 0)
@@ -202,6 +211,29 @@ def disparar_preco(regra: dict, ticker: str, dia: str, preco: float, como: str,
     return n == 1
 
 
+def criar_medo(uid: str, cid: str, ticker: str | None = None, lados: str = "ambos") -> dict:
+    """Sessão 36: avisar quando o medo × ganância do ativo (ou de todos da carteira) ENTRAR no extremo. Uma regra por
+    ativo e carteira: pedir de novo só troca os lados."""
+    if lados not in LADOS_MEDO:
+        raise ValueError("extremos: 'ambos', 'medo' (só medo extremo) ou 'ganancia' (só ganância extrema)")
+    with banco.transacao() as c:
+        _dona(c, uid, cid)
+        alvo = "*"
+        if ticker:
+            alvo = ticker.strip().upper()
+            if not c.execute("SELECT 1 FROM carteira_itens WHERE carteira_id = ? AND ticker = ?", (cid, alvo)).fetchone():
+                raise ValueError(f"{alvo} não está nesta carteira")
+        ja = c.execute("SELECT id FROM alertas_media WHERE carteira_id = ? AND ticker = ? AND tipo = 'medo'", (cid, alvo)).fetchone()
+        if ja:
+            c.execute("UPDATE alertas_media SET direcao = ?, ligado = 1 WHERE id = ?", (lados, ja["id"]))
+            return {"criadas": 0, "ja_existiam": 1, "regras": None}
+        if c.execute("SELECT COUNT(*) FROM alertas_media WHERE usuario_id = ?", (uid,)).fetchone()[0] >= MAX_REGRAS:
+            raise ValueError(f"limite de {MAX_REGRAS} alertas por pessoa")
+        c.execute("INSERT INTO alertas_media (id, usuario_id, carteira_id, ticker, periodo, tipo, margem, ligado, criado_em, "
+                  "direcao) VALUES (?, ?, ?, ?, 1, 'medo', 0, 1, ?, ?)", (secrets.token_hex(8), uid, cid, alvo, _agora(), lados))
+    return {"criadas": 1, "ja_existiam": 0, "regras": None}
+
+
 def da_carteira(uid: str, cid: str) -> list[dict]:
     with banco.conexao() as c:
         _dona(c, uid, cid)
@@ -216,10 +248,20 @@ def _minha(c: sqlite3.Connection, uid: str, aid: str) -> sqlite3.Row:
     return r
 
 
-def alterar(uid: str, aid: str, ligado: bool | None = None, margem=None, repetir: bool | None = None) -> dict:
+def alterar(uid: str, aid: str, ligado: bool | None = None, margem=None, repetir: bool | None = None,
+            lados: str | None = None) -> dict:
     with banco.transacao() as c:
         r = _minha(c, uid, aid)
         lig = r["ligado"] if ligado is None else int(bool(ligado))
+        if r["tipo"] == "medo":    # sessão 36: liga/desliga e troca os extremos; sem margem nem repetir
+            if margem or repetir is not None:
+                raise ValueError("o alerta de medo × ganância não tem margem nem repetição (avisa a cada ENTRADA no extremo)")
+            if lados is not None and lados not in LADOS_MEDO:
+                raise ValueError("extremos: 'ambos', 'medo' ou 'ganancia'")
+            c.execute("UPDATE alertas_media SET ligado = ?, direcao = ? WHERE id = ?", (lig, lados or r["direcao"], aid))
+            return _regra(_minha(c, uid, aid))
+        if lados is not None:
+            raise ValueError("só o alerta de medo × ganância escolhe os extremos")
         if r["tipo"] != "preco" and repetir is not None:
             raise ValueError("só o alerta de preço-alvo escolhe repetir (os outros já avisam de novo em cada pregão)")
         if r["tipo"] == "preco":   # sem margem; religar = alvo armado de novo, com número novo e sem a faixa vista antes
@@ -317,6 +359,8 @@ def exportar(c: sqlite3.Connection, uid: str) -> dict:
     def _qual(r):
         if r["tipo"] == "preco":
             return {"alvo_numero": r["periodo"]}
+        if r["tipo"] == "medo":
+            return {}
         return ({"janela_meses": r["periodo"]} if r["tipo"] in EM_MESES else {"media_dias": r["periodo"]})
 
     def _alvo(r):
@@ -325,7 +369,7 @@ def exportar(c: sqlite3.Connection, uid: str) -> dict:
                 if r["tipo"] == "preco" else {})
 
     regras = [{"carteira": r["nome"], "ativo": "todos da carteira" if r["ticker"] == "*" else r["ticker"],
-               **_qual(r), **_alvo(r), "tipo": r["tipo"], "margem_pct": r["margem"], "ligado": bool(r["ligado"]),
+               **_qual(r), **_alvo(r), **({"extremos": r["direcao"]} if r["tipo"] == "medo" else {}), "tipo": r["tipo"], "margem_pct": r["margem"], "ligado": bool(r["ligado"]),
                "criado_em": r["criado_em"]}
               for r in c.execute("SELECT a.*, k.nome FROM alertas_media a JOIN carteiras k ON k.id = a.carteira_id "
                                  "WHERE a.usuario_id = ? ORDER BY a.criado_em", (uid,))]

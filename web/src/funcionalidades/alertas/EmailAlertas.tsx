@@ -13,6 +13,7 @@ const CATEGORIAS: { id: CategoriaEmail; nome: string; dica: string }[] = [
   { id: "media", nome: "Médias móveis", dica: "o preço chegou a uma média (ex.: 200, 56, 21 dias)" },
   { id: "regiao", nome: "Regiões de liquidez", dica: "o preço chegou a uma região de muito volume negociado" },
   { id: "sr", nome: "Suporte e resistência", dica: "o preço chegou a um nível onde virou antes" },
+  { id: "medo", nome: "Medo × ganância extremos", dica: "o medo × ganância de um ativo entrou em medo extremo ou ganância extrema" },
   { id: "rastreador", nome: "Rastreadores salvos", dica: "um ativo começou a passar na fórmula de um rastreador seu" },
 ];
 const dataHora = (iso: string | null) =>

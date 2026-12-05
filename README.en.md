@@ -117,3 +117,7 @@ A personal project, built in short sessions with AI assistance (Claude Code) as 
 decisions are the author's and are recorded in the ADRs. Review agents checked the code, and their findings became tests.
 The 2FA QR code is an in-house implementation, checked against a reference library. Why, and the trade-off, are in
 [docs/defesa_tecnica.md](docs/defesa_tecnica.md).
+
+## License
+[MIT](LICENSE). Third-party code in `analisegrafica/dados/terceiros/` keeps its own license (also MIT, `LICENSE-trader-skill`).
+Market data stays under each source's terms (see above).

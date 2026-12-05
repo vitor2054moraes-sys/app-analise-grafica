@@ -1,9 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  AlertasCarteira, AvisosMedia, PedidoAlertaMedia, PedidoAlertaPreco, RegraMedia, AlertasEmail, CategoriaEmail,
+  AlertasCarteira, AvisosMedia, PedidoAlertaMedia, PedidoAlertaMedo, PedidoAlertaPreco, RegraMedia, AlertasEmail, CategoriaEmail, LadosMedo, MedoCarteira,
   Agenda, Agendamento, AgendamentoEntrada, Anatomia, Auditoria, Bilhete, Bilhetes, Capital, CatalogoSetups, Comparacao, ConfigLocal,
   Analogos, ConfigRsi, GestaoRisco, EstudoIguais, EstudoRegioes, ToposFundosIguais, Liquidez, LivroOfertas, MapaLiquidez, MesesRegiao, RegioesLiquidez, PeriodoRsi, PosEvento, Rsi, Carteira, Carteiras, Categoria, Intervalo, Janela, ResultadoBusca, Sopr, Squeeze, TipoAtivo, ValorOutros, ComparaRelatorio, RelatorioCarteira, AgendarRelatorio, ListaCripto, PainelCripto, EventosCripto, LivroTempo, PeriodoLivro, UsoResumo, UsoConfig,
-  DetalheSetup, Escala, EstadoAuth, Eventos, FontesSeguranca, Grafico, Medo, MeusDados, Padroes, Papel, PedidoConfig,
+  ContextoPeriodo, DetalheSetup, Escala, EstadoAuth, Eventos, FontesSeguranca, Grafico, Medo, MeusDados, Padroes, Papel, PedidoConfig,
   PedidoTeste, Periodo, Radar, Radar13F, Resumo, Risco, Setups, TipoBilhete, Usuario, ValorMercado, Backups,
   Varredura, Verificacao, AjudaRastreador, ResultadoRastreador, IntervaloRastreador, UniversoRastreador, TendenciaMacro, RastreadorSalvo, RastreadoresSalvos, AvisosRastreador,
 } from "./tipos";
@@ -121,6 +121,13 @@ export const useBusca = (texto: string, tipo: TipoAtivo | null) =>
 export const useCarteiras = () =>
   useQuery({ queryKey: ["carteiras"], queryFn: ({ signal }) => obter<Carteiras>("/api/carteiras", { signal }), staleTime: 5 * MIN });
 
+/** Sessão 36: o medo × ganância de cada ativo da carteira (rota própria: a tabela não espera por ela). */
+export const useMedoCarteira = (cid: string | null) =>
+  useQuery({
+    queryKey: ["medo-carteira", cid], enabled: !!cid, staleTime: 15 * MIN, retry: 0, refetchInterval: 15 * MIN,
+    queryFn: ({ queryKey, signal }) => obter<MedoCarteira>(`/api/carteiras/${enc(cid ?? "")}/medo`, { signal }, repeticao(queryKey)),
+  });
+
 export const useCarteira = (cid: string | null) =>
   useQuery({
     queryKey: ["carteira", cid], enabled: !!cid, staleTime: 5 * MIN, retry: 0, refetchInterval: 5 * MIN,
@@ -217,6 +224,15 @@ export const useRsi = (t: string, p: PeriodoRsi, c: ConfigRsi) =>
   useQuery({
     queryKey: ["rsi", t, p, c.n, c.sobrecompra, c.sobrevenda], staleTime: 15 * MIN, placeholderData: keepPreviousData,
     queryFn: ({ signal }) => obter<Rsi>(`/api/ativos/${enc(t)}/rsi?periodo=${p}&n=${c.n}&sobrecompra=${c.sobrecompra}&sobrevenda=${c.sobrevenda}`, { signal }),
+  });
+
+/** Contexto do período (sessões 35–36): rota própria; `limiar` null = escala automática. */
+export const useContexto = (t: string, p: Periodo, limiar: number | null, ativo: boolean) =>
+  useQuery({
+    queryKey: ["contexto", t, p, limiar],
+    queryFn: ({ signal }) => obter<ContextoPeriodo>(
+      `/api/ativos/${enc(t)}/contexto?periodo=${p}${limiar != null ? `&limiar=${limiar}` : ""}`, { signal }),
+    staleTime: 5 * MIN, enabled: ativo, placeholderData: keepPreviousData,
   });
 
 export const usePadroes = (t: string, p: Periodo, ativo: boolean) =>
@@ -582,8 +598,14 @@ export function useMutacoesAlertas() {
       mutationFn: ({ cid, ...p }: PedidoAlertaPreco & { cid: string }) => enviar<AlertasCarteira>("POST", `/api/carteiras/${enc(cid)}/alertas/preco`, p),
       onSuccess: (d, v) => { qc.setQueryData(["alertas-carteira", v.cid], d); recarregar(); },
     }),
+    /** sessão 36: medo × ganância ("avisar no medo extremo ou na ganância extrema") */
+    criarMedo: useMutation({
+      mutationFn: ({ cid, ...p }: PedidoAlertaMedo & { cid: string }) => enviar<AlertasCarteira>("POST", `/api/carteiras/${enc(cid)}/alertas/medo`, p),
+      onSuccess: (d, v) => { qc.setQueryData(["alertas-carteira", v.cid], d); recarregar(); },
+    }),
     alterar: useMutation({
-      mutationFn: ({ id, ...p }: { id: string; ligado?: boolean; margem?: number; repetir?: boolean }) => enviar<RegraMedia>("PUT", `/api/alertas/${enc(id)}`, p),
+      mutationFn: ({ id, ...p }: { id: string; ligado?: boolean; margem?: number; repetir?: boolean; lados?: LadosMedo }) =>
+        enviar<RegraMedia>("PUT", `/api/alertas/${enc(id)}`, p),
       onSuccess: recarregar,
     }),
     apagar: useMutation({ mutationFn: (id: string) => enviar<{ ok: boolean }>("DELETE", `/api/alertas/${enc(id)}`), onSuccess: recarregar }),

@@ -101,30 +101,118 @@ def test_poucas_barras_nao_inventa_contexto():
     assert padroes.contexto(df, 20)["disponivel"] is False
 
 
+# ------------------------------------------------------------------ escala à mão e calibração (sessão 36)
+def test_escala_escolhida_a_mao():
+    df = _cunha_que_comecou_antes()
+    auto = padroes.contexto(df, INICIO)
+    mao = padroes.contexto(df, INICIO, limiar=3.0)
+    assert auto["automatico"] and auto["limiar_atr"] == auto["limiar_auto"]
+    assert not mao["automatico"] and mao["limiar_atr"] == 3.0 and mao["limiar_auto"] == auto["limiar_auto"]
+    assert "escolhida à mão" in mao["nota"] and mao["limiares"] == list(padroes.CONTEXTO_LIMIARES)
+    try:
+        padroes.contexto(df, INICIO, limiar=4.2)
+    except ValueError as e:
+        assert "inválida" in str(e)
+    else:
+        raise AssertionError("escala fora da lista tem que ser recusada")
+
+
+def test_regua_do_contexto():
+    """Barreira e horizonte escalados juntos com o ATR da escala (a figura mostrada e a medida usam a mesma régua)."""
+    pc = padroes.params_contexto(5.0, 252)
+    assert abs(pc.barreira_atr - padroes.BARREIRA_ATR * 5 / 1.5) < 1e-9
+    assert pc.horizonte == round(padroes.HORIZONTE * (5 / 1.5) ** 2) and pc.passo_base == pc.horizonte // 4
+    assert pc.escala.barras_min == 250 // 4 and pc.escala.barras_max == 500 and not pc.escala.bandeiras
+    assert padroes.barras_tipicas(251) == padroes.barras_tipicas(252) == 250
+
+
+def _passeio(seed, n=1500):
+    rng = np.random.default_rng(seed)
+    close = 50 * np.exp(np.cumsum(rng.normal(0.0003, 0.016, n)))
+    alto = close * (1 + np.abs(rng.normal(0, 0.007, n)))
+    baixo = close * (1 - np.abs(rng.normal(0, 0.007, n)))
+    return pd.DataFrame({"open": close, "high": alto, "low": baixo, "close": close, "volume": rng.lognormal(15, 0.3, n)},
+                        index=pd.bdate_range("2018-01-02", periods=n))
+
+
+def test_calibracao_do_contexto_compara_com_a_taxa_base():
+    cal = padroes.calibrar_contexto({f"S{k}": _passeio(k) for k in range(6)}, 4.0, 252)
+    assert 0 < cal["taxa_base_sobe"] < 1 and cal["n_base"] > 50 and cal["n_series"] == 6
+    assert cal["metodo"]["barreira_atr"] > padroes.BARREIRA_ATR and cal["metodo"]["horizonte_barras"] > padroes.HORIZONTE
+    for est in cal["figuras"].values():
+        assert est["sobe"] + est["desce"] == est["n"] and "q_valor" in est
+    assert sum(e["vantagem"] for e in cal["figuras"].values()) <= 1        # passeio aleatório: vantagem tem que ser rara
+
+
+def test_texto_da_estatistica_usa_a_barreira_da_escala():
+    est = {"n": 40, "sobe": 30, "desce": 10, "p_sobe": 0.75, "ic95_sobe": [0.6, 0.86], "p_valor": 0.001, "q_valor": 0.01,
+           "estavel": True, "vantagem": True}
+    txt = padroes.estatistica_texto("cunha_ascendente", est, 0.5, barreira_atr=2 * 5 / 1.5)["texto"]
+    assert "6,7 ATR" in txt
+
+
 # ------------------------------------------------------------------ API
-def test_rota_de_padroes_traz_o_contexto(monkeypatch):
+def _horas(df: pd.DataFrame) -> pd.DataFrame:
+    """A mesma forma em barras de 60 min (com fuso, como o intraday da fonte)."""
+    idx = pd.date_range("2025-01-02 09:30", periods=len(df), freq="h", tz="America/New_York")
+    return df.set_index(idx)
+
+
+def test_rota_do_contexto(monkeypatch):
     df = _cunha_que_comecou_antes()
     monkeypatch.setattr(s, "ativo", lambda texto: s.classificar(texto.upper(), "EQUITY"))
-    monkeypatch.setattr(s, "_barras", lambda t, periodo: df.iloc[INICIO:])          # as barras do período (1 ano)
-    monkeypatch.setattr(s, "_historico", lambda t, intervalo: df)                   # o gráfico completo
+    monkeypatch.setattr(s, "_barras", lambda t, periodo: (_horas(df) if periodo == "1m" else df).iloc[INICIO:])
+    monkeypatch.setattr(s, "_historico", lambda t, intervalo: _horas(df) if intervalo == "60m" else df)
+    monkeypatch.setattr(s, "calibracao_contexto", lambda universo, intervalo, limiar, barras: None)
     monkeypatch.setattr(s, "calibracao", lambda universo, escala: None)
+    s.contexto.limpar()
     s.padroes.limpar()
     try:
         criar_conta("cliente", email="cliente@example.com")
         c = logar(TestClient(criar_app(aquecer=False)), "cliente@example.com")
-        j = c.get("/api/ativos/TESTE/padroes", params={"periodo": "1a"}).json()
-        assert j["disponivel"] and j["contexto"]["disponivel"]
-        assert any(f["tipo"] == "cunha_ascendente" and f["comecou_antes"] for f in j["contexto"]["figuras"])
-        # no intraday não há contexto (a fonte guarda pouco para trás): vira aviso, e o resto da análise segue
-        monkeypatch.setattr(s, "_barras", lambda t, periodo: df.iloc[-200:].tz_localize("America/New_York"))
-        j2 = c.get("/api/ativos/TESTE/padroes", params={"periodo": "1m"}).json()
-        assert j2["disponivel"] and j2["contexto"]["disponivel"] is False and "intraday" in j2["contexto"]["motivo"]
+        j = c.get("/api/ativos/TESTE/contexto", params={"periodo": "1a"}).json()
+        assert j["disponivel"] and j["automatico"]
+        cunha = next(f for f in j["figuras"] if f["tipo"] == "cunha_ascendente")
+        assert cunha["comecou_antes"] and cunha["estatistica"]["disponivel"] is False    # sem calibração: não inventa
+        assert j["metodo"]["barreira_atr"] > 2 and j["escala_calibracao"] == "diario"
+        # a escala à mão; fora da lista ou fora de 2–8: 422
+        j2 = c.get("/api/ativos/TESTE/contexto", params={"periodo": "1a", "limiar": 3}).json()
+        assert j2["limiar_atr"] == 3 and not j2["automatico"]
+        assert c.get("/api/ativos/TESTE/contexto", params={"periodo": "1a", "limiar": 4.2}).status_code == 422
+        assert c.get("/api/ativos/TESTE/contexto", params={"periodo": "1a", "limiar": 9}).status_code == 422
+        # no gráfico de 1 hora (período de 1 mês): barras de 60 min, com fuso
+        j3 = c.get("/api/ativos/TESTE/contexto", params={"periodo": "1m"}).json()
+        assert j3["disponivel"] and j3["escala_calibracao"] == "intraday"
+        assert any(f["tipo"] == "cunha_ascendente" and f["comecou_antes"] for f in j3["figuras"])
+        # 5 e 15 min: aviso (a fonte guarda pouco para trás)
+        assert "15 min" in c.get("/api/ativos/TESTE/contexto", params={"periodo": "1s"}).json()["motivo"]
+        # a análise de agora não carrega mais o contexto (rota própria: trocar a escala não refaz a análise)
+        assert "contexto" not in c.get("/api/ativos/TESTE/padroes", params={"periodo": "1a"}).json()
         # fonte fora: aviso só no contexto
         monkeypatch.setattr(s, "_historico", lambda t, intervalo: (_ for _ in ()).throw(OSError("fora")))
-        s.padroes.limpar()
-        j3 = c.get("/api/ativos/TESTE/padroes", params={"periodo": "1a"}).json()
-        assert j3["disponivel"] and j3["contexto"]["disponivel"] is False and "indisponível" in j3["contexto"]["motivo"]
+        s.contexto.limpar()
+        j4 = c.get("/api/ativos/TESTE/contexto", params={"periodo": "1a"}).json()
+        assert j4["disponivel"] is False and "indisponível" in j4["motivo"]
+        assert TestClient(criar_app(aquecer=False)).get("/api/ativos/TESTE/contexto").status_code == 401    # sem login
     finally:
+        s.contexto.limpar()
+        s.padroes.limpar()
+
+
+def test_agenda_recebe_o_contexto(monkeypatch):
+    df = _cunha_que_comecou_antes()
+    monkeypatch.setattr(s, "ativo", lambda texto: s.classificar(texto.upper(), "EQUITY"))
+    monkeypatch.setattr(s, "_barras", lambda t, periodo: df.iloc[INICIO:])
+    monkeypatch.setattr(s, "_historico", lambda t, intervalo: df)
+    monkeypatch.setattr(s, "calibracao_contexto", lambda universo, intervalo, limiar, barras: None)
+    monkeypatch.setattr(s, "calibracao", lambda universo, escala: None)
+    s.contexto.limpar()
+    s.padroes.limpar()
+    try:
+        res = s._analisar_para_agenda("TESTE", "1a")
+        assert res["contexto"]["disponivel"] and "contexto" not in s.padroes("TESTE", "1a")   # o cache não foi mexido
+    finally:
+        s.contexto.limpar()
         s.padroes.limpar()
 
 

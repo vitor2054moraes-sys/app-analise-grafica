@@ -133,3 +133,7 @@ decisões são do autor, registrados nos ADRs. O código passou por agentes de r
 ([docs/auditoria_ecc_2026-11.md](docs/auditoria_ecc_2026-11.md)). O QR code do segundo fator é uma implementação
 própria, conferida contra uma biblioteca de referência; o porquê e o trade-off estão em
 [docs/defesa_tecnica.md](docs/defesa_tecnica.md).
+
+## Licença
+[MIT](LICENSE). O código de terceiros em `analisegrafica/dados/terceiros/` mantém a licença dele (também MIT,
+`LICENSE-trader-skill`). Os dados de mercado continuam com os termos de cada fonte (ver acima).

@@ -19,6 +19,11 @@ calculado para o ativo escolhido e com cada componente à mostra:
 
 O índice final é a média simples dos componentes disponíveis. É uma LEITURA
 do humor (descritiva), não um sinal validado de compra/venda.
+
+Sessão 36 (pedido: "escala medo × ganância por ativo na carteira" + "alerta no medo extremo ou ganância extrema"):
+`serie_diaria` é o índice de cada FECHAMENTO só com os componentes que têm série — o mesmo da linha do tempo da página
+do ativo —, usado na carteira e no alerta (as fotos do dia das opções e do FINRA ficam só na página do ativo).
+`entradas_em_extremo` = os dias em que o índice ENTROU numa faixa extrema (o dia anterior não estava nela).
 """
 from __future__ import annotations
 
@@ -26,6 +31,8 @@ import numpy as np
 import pandas as pd
 
 FAIXAS = [(25, "Medo extremo"), (45, "Medo"), (56, "Neutro"), (76, "Ganância"), (101, "Ganância extrema")]
+MEDO_EXTREMO = 25        # abaixo disso: medo extremo (as mesmas bordas das FAIXAS; o teste confere)
+GANANCIA_EXTREMA = 76    # daí para cima: ganância extrema
 JANELA_PCT = 1260  # ~5 anos de pregões
 
 
@@ -156,19 +163,57 @@ def indice(comps: list[dict]) -> dict:
     return {"valor": round(v, 1), "faixa": faixa(v), "n_componentes": len(comps), "por_grupo": por_grupo}
 
 
-def historico(d: pd.DataFrame, dias_ano: int, vix: pd.Series | None = None, fng_cripto: pd.Series | None = None,
-              dias: int | None = None) -> list[dict]:
-    """Índice diário do último ano só com os componentes que TÊM histórico
-    (as opções/FINRA são foto do dia e ficam de fora — dito na interface)."""
-    dias = dias or dias_ano
-    h = series_historicas(d, dias_ano)
-    df = pd.DataFrame(h)
+def serie_diaria(d: pd.DataFrame, dias_ano: int, vix: pd.Series | None = None,
+                 fng_cripto: pd.Series | None = None) -> pd.Series:
+    """Índice de cada dia só com os componentes que TÊM histórico (as opções/FINRA são foto do dia e ficam de fora)."""
+    df = pd.DataFrame(series_historicas(d, dias_ano))
     if vix is not None and len(vix.dropna()) > 250:
         df["vix"] = (100 - percentil_movel(vix.dropna())).reindex(df.index).ffill(limit=5)
     if fng_cripto is not None and len(fng_cripto):
         df["fng_cripto"] = fng_cripto.reindex(df.index).ffill(limit=3)
-    serie = df.mean(axis=1, skipna=True).dropna().iloc[-dias:]
+    return df.mean(axis=1, skipna=True).dropna()
+
+
+def historico(d: pd.DataFrame, dias_ano: int, vix: pd.Series | None = None, fng_cripto: pd.Series | None = None,
+              dias: int | None = None) -> list[dict]:
+    """Índice diário do último ano só com os componentes que TÊM histórico (dito na interface)."""
+    serie = serie_diaria(d, dias_ano, vix, fng_cripto).iloc[-(dias or dias_ano):]
     return [{"data": i.strftime("%Y-%m-%d"), "valor": round(float(v), 1)} for i, v in serie.items()]
+
+
+def extremo(valor: float | None) -> str | None:
+    """'medo' (medo extremo), 'ganancia' (ganância extrema) ou None."""
+    if valor is None or not np.isfinite(valor):
+        return None
+    return "medo" if valor < MEDO_EXTREMO else "ganancia" if valor >= GANANCIA_EXTREMA else None
+
+
+def entradas_em_extremo(serie: pd.Series, desde: pd.Timestamp | None = None) -> list[dict]:
+    """Os dias em que o índice ENTROU numa faixa extrema: no dia anterior ele não estava nela. Ficar no extremo por
+    semanas conta UMA entrada; sair e voltar conta outra. `desde` = só as entradas a partir desse dia."""
+    s = serie.dropna()
+    lado = s.map(extremo)
+    entrou = lado.notna() & (lado != lado.shift(1))
+    if len(entrou):
+        entrou.iloc[0] = False                  # o 1º dia da série não tem "dia anterior" para comparar
+    if desde is not None:
+        entrou &= s.index >= desde
+    return [{"data": i, "lado": lado[i], "valor": float(s[i])} for i in s.index[entrou.to_numpy()]]
+
+
+def leitura(serie: pd.Series) -> dict:
+    """O índice do último fechamento, a faixa, a variação de 1 e 5 pregões e há quantos pregões está nesta faixa."""
+    s = serie.dropna()
+    if not len(s):
+        return {"valor": None, "faixa": "Indisponível", "extremo": None}
+    v = float(s.iloc[-1])
+    fx = s.map(faixa)
+    mesma = (fx != fx.iloc[-1])[::-1].to_numpy()
+    seguidos = int(mesma.argmax()) if mesma.any() else len(fx)
+    return {"valor": round(v, 1), "faixa": faixa(v), "extremo": extremo(v), "data": s.index[-1].strftime("%Y-%m-%d"),
+            "variacao_1": round(v - float(s.iloc[-2]), 1) if len(s) >= 2 else None,
+            "variacao_5": round(v - float(s.iloc[-6]), 1) if len(s) >= 6 else None,
+            "pregoes_na_faixa": seguidos}
 
 
 def iv_atm_30d(cadeia: pd.DataFrame, preco: float) -> float | None:

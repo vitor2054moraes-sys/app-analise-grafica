@@ -25,6 +25,7 @@ Quem recebe o quê — cada pessoa é um destinatário, com os SEUS avisos e os 
 from __future__ import annotations
 
 import logging
+import math
 import secrets
 import time
 from datetime import datetime, timezone
@@ -133,6 +134,12 @@ def _moeda(a: dict) -> str:
 
 def frase_alerta(a: dict) -> str:
     como, periodo, tipo = a["como"], int(a["periodo"]), a["tipo"]
+    if tipo == "medo":    # sessão 36: medo × ganância (media = o índice; periodo = 25/76; dia = o fechamento em que entrou)
+        lado = "MEDO EXTREMO" if como == "entrou_medo_extremo" else "GANÂNCIA EXTREMA"
+        dia = "/".join(reversed(str(a.get("dia", "")).split("-")))
+        # truncado, como na tela: 24,6 é medo extremo (< 25) e sai "24", nunca "25"
+        return (f"{a['ticker']} entrou em {lado} no medo × ganância ({math.floor(float(a['media']))} de 100 no fechamento de {dia};"
+                f" preço {_moeda(a)} {preco(a['preco'], a['ticker'])})")
     if tipo == "preco":   # sessão 27: preço-alvo (media = o alvo)
         verbo = "subiu até" if como == "subiu_ate" else "caiu até"
         return f"{a['ticker']} {verbo} o seu preço-alvo de {_moeda(a)} {preco(a['media'], a['ticker'])} (preço {_moeda(a)} {preco(a['preco'], a['ticker'])})"
