@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useBusca } from "../../api/cliente";
 import { TIPOS_ATIVO, type TipoAtivo } from "../../api/tipos";
+import { tt, useIdioma } from "../../util/idioma";
 
 const TICKER = /^[A-Z0-9^][A-Z0-9.\-=^]{0,14}$/;
 export const NOME_TIPO = Object.fromEntries(TIPOS_ATIVO.map((t) => [t.id, t.nome])) as Record<TipoAtivo, string>;
@@ -16,9 +17,11 @@ function useAtrasado(valor: string, ms: number): string {
   return v;
 }
 
-export function CampoBusca({ tipo, limparTipo, escolher, rotuloBotao = "Abrir", placeholder }: {
+export function CampoBusca({ tipo, limparTipo, escolher, rotuloBotao = tt("Abrir"), placeholder }: {
   tipo: TipoAtivo | null; limparTipo?: () => void; escolher: (ticker: string) => void; rotuloBotao?: string; placeholder?: string;
 }) {
+  const { t } = useIdioma();
+  const nomeTipo = tipo ? t(NOME_TIPO[tipo]) : "";
   const [texto, setTexto] = useState("");
   const [aberta, setAberta] = useState(false);
   const [foco, setFoco] = useState(-1);
@@ -44,26 +47,26 @@ export function CampoBusca({ tipo, limparTipo, escolher, rotuloBotao = "Abrir", 
   return (
     <form className="busca" onSubmit={enviar} role="search">
       {tipo && (
-        <span className="filtro-tipo" title="A busca mostra só ativos deste tipo">
-          {NOME_TIPO[tipo]}
-          {limparTipo && <button type="button" aria-label={`Tirar o filtro ${NOME_TIPO[tipo]}`} onClick={limparTipo}>×</button>}
+        <span className="filtro-tipo" title={t("A busca mostra só ativos deste tipo")}>
+          {nomeTipo}
+          {limparTipo && <button type="button" aria-label={t("Tirar o filtro {tipo}", { tipo: nomeTipo })} onClick={limparTipo}>×</button>}
         </span>
       )}
       <input value={texto} onChange={(e) => { setTexto(e.target.value); setAberta(true); setFoco(-1); }} onKeyDown={teclas}
              onFocus={() => setAberta(true)} onBlur={() => window.setTimeout(() => setAberta(false), 150)}
-             placeholder={placeholder ?? (tipo ? `Buscar em ${NOME_TIPO[tipo]}…` : "Ticker ou nome: NVDA, Bitcoin…")}
-             aria-label={tipo ? `Buscar ativo em ${NOME_TIPO[tipo]}` : "Buscar ativo"} role="combobox" aria-expanded={mostrar}
+             placeholder={placeholder ? t(placeholder) : (tipo ? t("Buscar em {tipo}…", { tipo: nomeTipo }) : t("Ticker ou nome: NVDA, Bitcoin…"))}
+             aria-label={tipo ? t("Buscar ativo em {tipo}", { tipo: nomeTipo }) : t("Buscar ativo")} role="combobox" aria-expanded={mostrar}
              aria-controls={id} aria-autocomplete="list" aria-activedescendant={foco >= 0 ? `${id}-${foco}` : undefined} maxLength={40} />
-      <button className="botao" type="submit">{rotuloBotao}</button>
+      <button className="botao" type="submit">{t(rotuloBotao)}</button>
       {mostrar && (
-        <ul className="sugestoes" id={id} role="listbox" aria-label="Sugestões">
-          {b.isFetching && itens.length === 0 && <li className="apagado">Buscando…</li>}
-          {!b.isFetching && itens.length === 0 && <li className="apagado">{tipo ? `Nada em ${NOME_TIPO[tipo]} com "${texto.trim()}"` : "Nada encontrado"}</li>}
+        <ul className="sugestoes" id={id} role="listbox" aria-label={t("Sugestões")}>
+          {b.isFetching && itens.length === 0 && <li className="apagado">{t("Buscando…")}</li>}
+          {!b.isFetching && itens.length === 0 && <li className="apagado">{tipo ? t("Nada em {tipo} com \"{texto}\"", { tipo: nomeTipo, texto: texto.trim() }) : t("Nada encontrado")}</li>}
           {itens.map((x, i) => (
             <li key={x.ticker} id={`${id}-${i}`} role="option" aria-selected={i === foco} className={i === foco ? "ativa" : undefined}
                 onMouseDown={(e) => { e.preventDefault(); ir(x.ticker); }}>
               <b>{x.ticker}</b> <span className="apagado">{x.nome}</span>
-              <span className="selo">{NOME_TIPO[x.tipo]}{x.subtipo ? ` · ${x.subtipo}` : ""}</span>
+              <span className="selo">{t(NOME_TIPO[x.tipo])}{x.subtipo ? ` · ${x.subtipo}` : ""}</span>
             </li>
           ))}
         </ul>

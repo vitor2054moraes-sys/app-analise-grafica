@@ -3,6 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { EVENTO_SEM_SESSAO, avisarAtividade, useAcesso, useEstadoAuth } from "./api/cliente";
 import { TIPOS_ATIVO, type TipoAtivo, type TipoBilhete, type Usuario } from "./api/tipos";
 import { ProvedorDica, teclasDeGrupo } from "./componentes/base";
+import { tt, useIdioma } from "./util/idioma";
 import { LimiteErro } from "./componentes/LimiteErro";
 import { Entrada, Logo, Pendencias } from "./funcionalidades/acesso/Entrada";
 import { MinhaConta } from "./funcionalidades/acesso/MinhaConta";
@@ -56,8 +57,8 @@ function lerUrl(admin: boolean): { ativo: string; pagina: Pagina; tipo: TipoAtiv
 }
 
 const SUBTITULO_AREA: Record<Exclude<Area, "ativo">, string> = {
-  mercado: "O mercado inteiro, sem escolher ativo: quem ganhou e perdeu valor, quem passa nas suas fórmulas, a tendência das peças grandes (juros, dólar, crédito), para onde vai o capital grande e o termômetro do cripto.",
-  carteiras: "Suas listas de ativos para acompanhar, cada uma com o nome que você quiser. Só você vê.",
+  mercado: tt("O mercado inteiro, sem escolher ativo: quem ganhou e perdeu valor, quem passa nas suas fórmulas, a tendência das peças grandes (juros, dólar, crédito), para onde vai o capital grande e o termômetro do cripto."),
+  carteiras: tt("Suas listas de ativos para acompanhar, cada uma com o nome que você quiser. Só você vê."),
 };
 
 function lerTema(): string {
@@ -83,9 +84,10 @@ export default function App() {
     window.addEventListener(EVENTO_SEM_SESSAO, voltar);
     return () => window.removeEventListener(EVENTO_SEM_SESSAO, voltar);
   }, [qc]);
+  const { t } = useIdioma();
   const u = auth.data?.usuario;
-  if (auth.isLoading) return <div className="entrada"><div className="carregando">Carregando…</div></div>;
-  if (auth.error) return <div className="entrada"><div className="erro" role="alert">Não foi possível falar com o servidor do app.</div></div>;
+  if (auth.isLoading) return <div className="entrada"><div className="carregando">{t("Carregando…")}</div></div>;
+  if (auth.error) return <div className="entrada"><div className="erro" role="alert">{t("Não foi possível falar com o servidor do app.")}</div></div>;
   if (!u) return <Entrada primeiroAcesso={!!auth.data?.primeiro_acesso} />;
   if (u.trocar_senha || !u.aviso_ok) return <Pendencias usuario={u} />;
   return <Principal usuario={u} />;
@@ -93,6 +95,7 @@ export default function App() {
 
 function Principal({ usuario }: { usuario: Usuario }) {
   const admin = usuario.papel === "admin";
+  const { t } = useIdioma();
   const inicial = useRef(lerUrl(admin)).current;
   const [ativo, setAtivo] = useState(inicial.ativo);
   // sessão 31 (revisão): o administrador sem o segundo fator vê o aviso até ativar (ou fechar nesta sessão do navegador)
@@ -123,8 +126,8 @@ function Principal({ usuario }: { usuario: Usuario }) {
     if (tipo) u.set("tipo", tipo); else u.delete("tipo");
     if (cart) u.set("cart", cart); else u.delete("cart");
     window.history.replaceState(null, "", `?${u}`);
-    document.title = `${area === "ativo" ? `${ativo} · ${nomeDaPagina(pagina)}` : nomeDaPagina(pagina)} · Análise Gráfica`;
-  }, [ativo, pagina, tipo, cart, area]);
+    document.title = `${area === "ativo" ? `${ativo} · ${t(nomeDaPagina(pagina))}` : t(nomeDaPagina(pagina))} · Análise Gráfica`;
+  }, [ativo, pagina, tipo, cart, area, t]);
 
   const irArea = useCallback((a: Area) => { setPagina(ultima.current[a]); window.scrollTo({ top: 0 }); }, []);
   const abrir = useCallback((t: string) => {   // abrir um ativo leva para a área Ativo, na última aba usada
@@ -153,13 +156,13 @@ function Principal({ usuario }: { usuario: Usuario }) {
         <div className={`app-principal${PAGINAS_LARGAS.has(pagina) ? " largo" : ""}`}>
           <header className="topo">
             <button type="button" className="botao fantasma so-estreito" aria-expanded={gaveta} onClick={() => setGaveta(true)}
-                    aria-label="Abrir o menu"><Icone nome="menu" /></button>
+                    aria-label={t("Abrir o menu")}><Icone nome="menu" /></button>
             <div className="marca so-estreito"><Logo /><div>Análise Gráfica</div></div>
             <CampoBusca tipo={tipo} limparTipo={() => { setTipo(null); setPainelTipo(false); }} escolher={abrir} />
-            <div className="tipos-ativo" role="group" aria-label="Tipos de ativo: mostra os maiores e filtra a busca">
-              {TIPOS_ATIVO.map((t) => (
-                <button key={t.id} type="button" className="chip" aria-pressed={tipo === t.id} aria-expanded={tipo === t.id && painelTipo}
-                        onClick={() => clicarTipo(t.id)}>{t.nome}</button>
+            <div className="tipos-ativo" role="group" aria-label={t("Tipos de ativo: mostra os maiores e filtra a busca")}>
+              {TIPOS_ATIVO.map((x) => (
+                <button key={x.id} type="button" className="chip" aria-pressed={tipo === x.id} aria-expanded={tipo === x.id && painelTipo}
+                        onClick={() => clicarTipo(x.id)}>{t(x.nome)}</button>
               ))}
             </div>
           </header>
@@ -167,11 +170,11 @@ function Principal({ usuario }: { usuario: Usuario }) {
           {painelTipo && tipo && <PainelTipo tipo={tipo} abrir={abrir} fechar={() => setPainelTipo(false)} />}
           {admin && !usuario.totp_ativo && pagina !== "conta" && !semFatorFechado && (
             <div className="aviso-fator" role="status">
-              <span><strong>Sua conta de administrador está sem o segundo fator.</strong> Quem descobrir a senha entra com acesso
-                a tudo (contas, configuração e chaves, bilhetes). Ative o aplicativo autenticador em{" "}
-                <button type="button" className="link-linha" onClick={() => setPagina("conta")}><u>Conta e detalhes</u></button>.</span>
+              <span><strong>{t("Sua conta de administrador está sem o segundo fator.")}</strong>{" "}
+                {t("Quem descobrir a senha entra com acesso a tudo (contas, configuração e chaves, bilhetes). Ative o aplicativo autenticador em")}{" "}
+                <button type="button" className="link-linha" onClick={() => setPagina("conta")}><u>{t("Conta e detalhes")}</u></button>.</span>
               <button type="button" className="botao fantasma pequeno"
-                      onClick={() => { sessionStorage.setItem("analisegrafica-aviso-fator", "1"); setSemFatorFechado(true); }}>Agora não</button>
+                      onClick={() => { sessionStorage.setItem("analisegrafica-aviso-fator", "1"); setSemFatorFechado(true); }}>{t("Agora não")}</button>
             </div>
           )}
 
@@ -182,22 +185,22 @@ function Principal({ usuario }: { usuario: Usuario }) {
             </>
           )}
           {(area === "mercado" || area === "carteiras") && (
-            <div className="titulo-area"><h1>{area === "mercado" ? "Mercado" : "Carteiras"}</h1><p>{SUBTITULO_AREA[area]}</p></div>
+            <div className="titulo-area"><h1>{area === "mercado" ? t("Mercado") : t("Carteiras")}</h1><p>{t(SUBTITULO_AREA[area])}</p></div>
           )}
-          {sistema && <div className="titulo-area"><h1>{sistema.nome}</h1><p>{sistema.dica}</p></div>}
+          {sistema && <div className="titulo-area"><h1>{t(sistema.nome)}</h1><p>{t(sistema.dica)}</p></div>}
 
           {abasDaArea && (
-            <nav className="abas" role="tablist" aria-label={area === "ativo" ? `Análises de ${ativo}` : "Mercado"}
+            <nav className="abas" role="tablist" aria-label={area === "ativo" ? t("Análises de {ativo}", { ativo }) : t("Mercado")}
                  onKeyDown={teclasDeGrupo('[role="tab"]', true)}>
               {abasDaArea.map((a) => (
                 <button key={a.id} role="tab" className="aba" aria-selected={pagina === a.id} tabIndex={pagina === a.id ? 0 : -1}
-                        title={a.dica} onClick={() => setPagina(a.id)}>{a.nome}</button>
+                        title={t(a.dica)} onClick={() => setPagina(a.id)}>{t(a.nome)}</button>
               ))}
             </nav>
           )}
 
           <LimiteErro key={`${pagina}|${ativo}`}>
-            <Suspense fallback={<div className="carregando">Abrindo a tela…</div>}>
+            <Suspense fallback={<div className="carregando">{t("Abrindo a tela…")}</div>}>
               {pagina === "visao" && (
                 <div className="grade-paineis">
                   <div className="col-7"><PainelCapital ticker={ativo} /></div>
@@ -237,8 +240,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
           {alertasR.novos && <AvisoRastreadorNaTela avisos={alertasR.novos} fechar={alertasR.fechar} ver={() => setPagina("alertas")} />}
 
           <footer className="rodape">
-            Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics,
-            alternative.me, Deribit, DefiLlama) · estimativas estatísticas, não recomendação de investimento.
+            {t("Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics, alternative.me, Deribit, DefiLlama) · estimativas estatísticas, não recomendação de investimento.")}
           </footer>
         </div>
       </div>

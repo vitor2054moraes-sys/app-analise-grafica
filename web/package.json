@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "teste": "esbuild src/funcionalidades/carteira/posicoes_conta.ts --bundle --format=esm --outfile=testes/.gerado/posicoes_conta.mjs --log-level=warning && node testes/posicoes.test.mjs",
+    "teste": "esbuild src/funcionalidades/carteira/posicoes_conta.ts --bundle --format=esm --outfile=testes/.gerado/posicoes_conta.mjs --log-level=warning && node testes/posicoes.test.mjs && esbuild src/util/idioma_en.ts --bundle --format=esm --outfile=testes/.gerado/idioma_en.mjs --log-level=warning && node testes/idioma.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

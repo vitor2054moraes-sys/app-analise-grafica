@@ -11,6 +11,7 @@ import { RelatorioCarteira } from "./RelatorioCarteira";
 import { PainelAlertasCarteira } from "../alertas/AlertasMedia";
 import { PainelPosicoes } from "./Posicoes";
 import { MiniMedo } from "../medo/PainelMedo";
+import { tt, useIdioma } from "../../util/idioma";
 
 const SUGESTOES = ["Favoritas", "Dividendos", "Cripto", "Para estudar"];
 
@@ -120,8 +121,8 @@ function PainelUma({ cid, abrir, apagada }: { cid: string; abrir: (t: string) =>
                   enviar={(nome) => renomear.mutate({ cid, nome }, { onSuccess: () => setEditando(false) })} />
       )}
       <div className="linha-carteira">
-        <CampoBusca tipo={filtro} escolher={(t) => por.mutate({ cid, ticker: t })} rotuloBotao="Pôr nesta carteira"
-                    placeholder="Ativo para pôr: NVDA, Bitcoin, TLT…" />
+        <CampoBusca tipo={filtro} escolher={(x) => por.mutate({ cid, ticker: x })} rotuloBotao={tt("Pôr nesta carteira")}
+                    placeholder={tt("Ativo para pôr: NVDA, Bitcoin, TLT…")} />
         <div role="group" aria-label="Filtrar por tipo" className="grupo-ferr">
           <button type="button" className="chip" aria-pressed={!filtro} onClick={() => setFiltro(null)}>Todos</button>
           {TIPOS_ATIVO.filter((t) => tipos.has(t.id)).map((t) => (
@@ -177,6 +178,7 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
   cid: string | null; setCid: (c: string | null) => void; abrir: (t: string) => void; admin?: boolean;
 }) {
   const q = useCarteiras();
+  const { t } = useIdioma();
   const { criar } = useMutacoesCarteiras();
   const [nova, setNova] = useState(false);
   const [vista, setVista] = useState<"ativos" | "posicoes" | "relatorio" | "alertas">("ativos");
@@ -188,7 +190,7 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
   const criarNova = (nome: string) => criar.mutate(nome, { onSuccess: (c) => { setCid(c.id); setNova(false); } });
   return (
     <>
-      <nav className="abas" role="tablist" aria-label="Suas carteiras" onKeyDown={teclasDeGrupo('[role="tab"]', true)}>
+      <nav className="abas" role="tablist" aria-label={t("Suas carteiras")} onKeyDown={teclasDeGrupo('[role="tab"]', true)}>
         {lista.map((c) => (
           <button key={c.id} role="tab" className="aba" aria-selected={c.id === atual} tabIndex={c.id === atual ? 0 : -1}
                   onClick={() => setCid(c.id)}>
@@ -196,12 +198,12 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
           </button>
         ))}
         {q.data && !nova && lista.length > 0 && lista.length < q.data.max_carteiras && (
-          <button type="button" className="aba aba-nova" onClick={() => setNova(true)}>+ Nova carteira</button>
+          <button type="button" className="aba aba-nova" onClick={() => setNova(true)}>{t("+ Nova carteira")}</button>
         )}
       </nav>
       {q.error && <div className="erro" role="alert">Não foi possível carregar as carteiras: {(q.error as Error).message}</div>}
       {(nova || (q.data && lista.length === 0)) && (
-        <Painel titulo={lista.length ? "Nova carteira" : "Crie sua primeira carteira"}
+        <Painel titulo={lista.length ? t("Nova carteira") : t("Crie sua primeira carteira")}
                 subtitulo="Separe os ativos do jeito que fizer sentido para você: por objetivo, por tipo, para estudar…">
           <FormNome rotulo="Criar carteira" ocupado={criar.isPending} enviar={criarNova} cancelar={lista.length ? () => setNova(false) : undefined} />
           <div className="grupo-ferr" style={{ marginTop: 8 }}>
@@ -214,12 +216,12 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
         </Painel>
       )}
       {atual && (
-        <div role="group" aria-label="Vista da carteira" className="grupo-ferr vista-carteira">
-          <button type="button" className="chip" aria-pressed={vista === "ativos"} onClick={() => setVista("ativos")}>Ativos</button>
+        <div role="group" aria-label={t("Vista da carteira")} className="grupo-ferr vista-carteira">
+          <button type="button" className="chip" aria-pressed={vista === "ativos"} onClick={() => setVista("ativos")}>{t("Ativos")}</button>
           <button type="button" className="chip" aria-pressed={vista === "posicoes"} onClick={() => setVista("posicoes")}
-                  title="Compras e vendas, preço médio e resultado — ficam só neste navegador">Posições</button>
-          <button type="button" className="chip" aria-pressed={vista === "relatorio"} onClick={() => setVista("relatorio")}>Relatório de condições</button>
-          <button type="button" className="chip" aria-pressed={vista === "alertas"} onClick={() => setVista("alertas")}>🔔 Alertas</button>
+                  title={t("Compras e vendas, preço médio e resultado — ficam só neste navegador")}>{t("Posições")}</button>
+          <button type="button" className="chip" aria-pressed={vista === "relatorio"} onClick={() => setVista("relatorio")}>{t("Relatório de condições")}</button>
+          <button type="button" className="chip" aria-pressed={vista === "alertas"} onClick={() => setVista("alertas")}>{t("🔔 Alertas")}</button>
         </div>
       )}
       {atual && vista === "ativos" && <PainelUma key={atual} cid={atual} abrir={abrir} apagada={() => setCid(null)} />}

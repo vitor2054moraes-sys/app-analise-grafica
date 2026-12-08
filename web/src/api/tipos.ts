@@ -133,6 +133,7 @@ export interface Sopr {
 
 // ---------------------------------------------------------------- tipos de ativo e carteira (sessão 09)
 export type TipoAtivo = "acoes" | "criptos" | "reits" | "etfs" | "renda_fixa" | "b3" | "moedas";
+// (sessão 37) os nomes são as chaves do dicionário de idioma: a tela mostra com t(nome) — ver util/idioma_en.ts
 export const TIPOS_ATIVO: { id: TipoAtivo; nome: string }[] = [
   { id: "acoes", nome: "Ações" }, { id: "criptos", nome: "Criptos" }, { id: "reits", nome: "REITs" },
   { id: "etfs", nome: "ETFs" }, { id: "renda_fixa", nome: "Renda fixa" }, { id: "b3", nome: "Brasil (B3)" },

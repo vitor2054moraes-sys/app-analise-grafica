@@ -781,6 +781,27 @@ Regras de dependência (de fora para dentro, nunca o contrário):
   por tipo, LGPD), nem o administrador; quem nunca escolheu recebe tudo.
 - **Princípio 5:** o aviso descreve o humor ("entrou em medo extremo"); não diz para onde o preço vai.
 
+### ADR-40 — Idioma da tela: português e inglês, por etapas (08/12/2026)
+- **Pedido:** "adicione um botão próximo do tema do app trade para alterar a língua para inglês também". Escopo
+  escolhido por ele: **por etapas**.
+- **Desenho (sem dependência nova):**
+  - `util/idioma.tsx`: provedor e `t(texto, vars)`;
+  - a CHAVE é o próprio texto em português, então o código continua legível e o que ainda não tem tradução sai em
+    português, sem quebrar;
+  - `tt()` marca textos de listas de dados (como o `N_` do gettext), e a tela traduz com `t()` ao mostrar;
+  - a escolha fica no navegador (`analisegrafica-idioma`) e muda o `<html lang>`;
+  - os botões PT/EN ficam logo abaixo do Tema.
+- **Garantia:** `testes/idioma.test.mjs` (no `npm run teste`) confere que todo `t()`/`tt()` tem inglês, que nenhuma
+  tradução está vazia e que as variáveis `{x}` são as mesmas nos dois idiomas.
+- **Etapa 1 (sessão 37):** a moldura do app (barra lateral, topo e busca, tipos de ativo, títulos das áreas e abas,
+  aviso do 2º fator, carteiras com abas e vistas, bilhetes e rodapé).
+- **Fora, por ora:**
+  - o conteúdo dos painéis de cada área (etapas seguintes, área por área);
+  - os textos que o SERVIDOR escreve (notas, explicações das análises);
+  - o conteúdo dos bilhetes, que são documentos em português.
+- **Alternativas que ficaram de fora:** chaves abstratas (`nav.ativo`), que tornam o código ilegível e exigem trocar
+  tudo de uma vez, e bibliotecas de i18n, que seriam dependência nova.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -808,6 +829,7 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | alertas por e-mail (quem recebe, texto, fila, espera após falha) | `analisegrafica/alertas_email.py`; gatilhos: `api/servicos_alertas.Avaliador._laco` e `__main__._alertas_com_o_app_fechado` |
 | a escolha de cada pessoa (ligar, tipos, código, limites) | `analisegrafica/acesso/preferencias_email.py`; rotas `/api/conta/alertas-email*`; tela `alertas/EmailAlertas.tsx` |
 | alerta de preço-alvo (quando conta, uma vez, religar) | `analise/alertas_media.alvo_atingido`, `acesso/alertas.criar_preco/disparar_preco`, `api/servicos_alertas._avaliar_preco`; tela `FormPreco` em `alertas/AlertasMedia.tsx` |
+| um texto em inglês (ou traduzir uma tela) | marque com `t("texto")` (ou `tt()` em listas) e ponha a tradução em `web/src/util/idioma_en.ts`; o `npm run teste` acusa o que faltar |
 | medo × ganância da carteira e do alerta (bordas, dias de tolerância) | `analisegrafica/analise/medo.py` → `MEDO_EXTREMO`, `GANANCIA_EXTREMA`, `serie_diaria`, `entradas_em_extremo`; `api/servicos_alertas.DIAS_ATRAS_MEDO` |
 | regras do contexto do período (escala, quantos pontos, tamanho) | `analisegrafica/analise/padroes.py` → `CONTEXTO_LIMIARES`, `CONTEXTO_PIVOS_NO_PERIODO`, `CONTEXTO_MAX_FIGURAS` e a `Escala` em `contexto()`; períodos com contexto em `servicos.INTERVALO_CONTEXTO` |
 | regras dos movimentos parecidos | `analisegrafica/analise/analogos.py` → `JANELA`, `K`, `MAX_POR_SEMANA`, `N_VALIDACAO`, `AUC_MIN` (mude `VERSAO` para refazer a validação); ativos extras em `servicos.EXTRA_ANALOGOS` |

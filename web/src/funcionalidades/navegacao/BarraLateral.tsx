@@ -1,10 +1,11 @@
 // Barra lateral (sessão 10): navegação por "o que você está olhando" — um ativo, o mercado inteiro ou as
-// suas carteiras. Embaixo, o que é do sistema e da pessoa: configurações, conta, tema e sair.
+// suas carteiras. Embaixo, o que é do sistema e da pessoa: configurações, conta, tema, idioma (sessão 37) e sair.
 // Em telas largas ela fica fixa; em telas estreitas vira gaveta aberta pelo ☰ do topo.
 // Itens de administração só aparecem para o admin (o servidor também nega).
 import { useEffect, useRef, type ReactNode } from "react";
 import { useAvisosMedia, useAvisosRastreador, useCarteiras } from "../../api/cliente";
 import type { Usuario } from "../../api/tipos";
+import { tt, useIdioma, type Idioma } from "../../util/idioma";
 import { Logo } from "../acesso/Entrada";
 
 export type Area = "ativo" | "mercado" | "carteiras";
@@ -17,29 +18,29 @@ type Item<P> = { id: P; nome: string; dica: string; admin?: boolean };
 
 /** Abas horizontais de cada área. Na área Carteiras as abas são as próprias carteiras. */
 export const ABAS_ATIVO: Item<PaginaAtivo>[] = [
-  { id: "visao", nome: "Visão geral", dica: "Capital, medo e risco do ativo" },
-  { id: "grafico", nome: "Gráfico", dica: "Histórico inteiro, figuras e comparação" },
-  { id: "rsi", nome: "RSI", dica: "Sobrecompra e sobrevenda, com teste contra o acaso" },
-  { id: "liquidez", nome: "Liquidez", dica: "Spread, profundidade e squeeze" },
-  { id: "setups", nome: "Setups", dica: "Regras públicas testadas no ativo" },
-  { id: "gestao", nome: "Gestão de risco", dica: "Tamanho da posição, stop em ATR, alvo em R, sequência de perdas e dicas — o capital fica no navegador" },
+  { id: "visao", nome: tt("Visão geral"), dica: tt("Capital, medo e risco do ativo") },
+  { id: "grafico", nome: tt("Gráfico"), dica: tt("Histórico inteiro, figuras e comparação") },
+  { id: "rsi", nome: tt("RSI"), dica: tt("Sobrecompra e sobrevenda, com teste contra o acaso") },
+  { id: "liquidez", nome: tt("Liquidez"), dica: tt("Spread, profundidade e squeeze") },
+  { id: "setups", nome: tt("Setups"), dica: tt("Regras públicas testadas no ativo") },
+  { id: "gestao", nome: tt("Gestão de risco"), dica: tt("Tamanho da posição, stop em ATR, alvo em R, sequência de perdas e dicas — o capital fica no navegador") },
 ];
 export const ABAS_MERCADO: Item<PaginaMercado>[] = [
-  { id: "valor", nome: "Valor de mercado", dica: "Quem ganhou e quem perdeu valor, por setor" },
-  { id: "rastreador", nome: "Rastreador", dica: "Fórmula sobre os preços: quem passa nela agora e o que aconteceu depois, no passado" },
-  { id: "macro", nome: "Tendência macro", dica: "Bolsa, juros, dólar, crédito, commodities e cripto: em que tendência cada um está" },
-  { id: "radar", nome: "Radar de capital", dica: "Para onde o capital grande está indo" },
-  { id: "sopr", nome: "Cripto on-chain (SOPR)", dica: "Quem vendeu bitcoin, vendeu no lucro ou no prejuízo?" },
-  { id: "cripto", nome: "Cripto ao vivo", dica: "Livro, paredes, liquidações e RSI ao vivo (Hyperliquid) — mede e conta, não prevê direção" },
+  { id: "valor", nome: tt("Valor de mercado"), dica: tt("Quem ganhou e quem perdeu valor, por setor") },
+  { id: "rastreador", nome: tt("Rastreador"), dica: tt("Fórmula sobre os preços: quem passa nela agora e o que aconteceu depois, no passado") },
+  { id: "macro", nome: tt("Tendência macro"), dica: tt("Bolsa, juros, dólar, crédito, commodities e cripto: em que tendência cada um está") },
+  { id: "radar", nome: tt("Radar de capital"), dica: tt("Para onde o capital grande está indo") },
+  { id: "sopr", nome: tt("Cripto on-chain (SOPR)"), dica: tt("Quem vendeu bitcoin, vendeu no lucro ou no prejuízo?") },
+  { id: "cripto", nome: tt("Cripto ao vivo"), dica: tt("Livro, paredes, liquidações e RSI ao vivo (Hyperliquid) — mede e conta, não prevê direção") },
 ];
 export const PAGINAS_SISTEMA: Item<PaginaSistema>[] = [
-  { id: "agenda", nome: "Agenda", dica: "Análise gráfica automática: diária, semanal, mensal", admin: true },
-  { id: "bilhetes", nome: "Bilhetes", dica: "Cartas de cada sessão e de cada análise", admin: true },
-  { id: "admin", nome: "Administração", dica: "Contas, auditoria, cópias de segurança, varredura", admin: true },
-  { id: "seguranca", nome: "Configurações e segurança", dica: "Verificar sites, fontes e configuração deste computador" },
-  { id: "conta", nome: "Conta e detalhes", dica: "Seus dados, senha, segundo fator e privacidade" },
-  { id: "uso", nome: "Tempo de uso", dica: "Quanto tempo você passa no app, por dia e por área, e alertas de limite (só se você ligar)" },
-  { id: "alertas", nome: "Alertas", dica: "Avisos de quando um ativo das suas carteiras chegou ao preço-alvo, a uma média móvel, região ou suporte/resistência, e de quando um ativo começou a passar numa fórmula salva do Rastreador — e se você quer recebê-los por e-mail" },
+  { id: "agenda", nome: tt("Agenda"), dica: tt("Análise gráfica automática: diária, semanal, mensal"), admin: true },
+  { id: "bilhetes", nome: tt("Bilhetes"), dica: tt("Cartas de cada sessão e de cada análise"), admin: true },
+  { id: "admin", nome: tt("Administração"), dica: tt("Contas, auditoria, cópias de segurança, varredura"), admin: true },
+  { id: "seguranca", nome: tt("Configurações e segurança"), dica: tt("Verificar sites, fontes e configuração deste computador") },
+  { id: "conta", nome: tt("Conta e detalhes"), dica: tt("Seus dados, senha, segundo fator e privacidade") },
+  { id: "uso", nome: tt("Tempo de uso"), dica: tt("Quanto tempo você passa no app, por dia e por área, e alertas de limite (só se você ligar)") },
+  { id: "alertas", nome: tt("Alertas"), dica: tt("Avisos de quando um ativo das suas carteiras chegou ao preço-alvo, a uma média móvel, região ou suporte/resistência, ou entrou em medo ou ganância extremos, e de quando um ativo começou a passar numa fórmula salva do Rastreador — e se você quer recebê-los por e-mail") },
 ];
 export const INICIO_DA_AREA: Record<Area, Pagina> = { ativo: "visao", mercado: "valor", carteiras: "carteiras" };
 
@@ -85,10 +86,11 @@ export function Icone({ nome }: { nome: keyof typeof ICONES | string }) {
 function ItemLateral({ icone, nome, extra, dica, atual, onClick }: {
   icone: string; nome: string; extra?: ReactNode; dica: string; atual: boolean; onClick: () => void;
 }) {
+  const { t } = useIdioma();   // nome e dica chegam em português (as chaves do dicionário)
   return (
     <li>
-      <button type="button" className="item-lateral" aria-current={atual ? "page" : undefined} title={dica} onClick={onClick}>
-        <Icone nome={icone} /><span className="nome">{nome}</span>{extra != null && <span className="extra">{extra}</span>}
+      <button type="button" className="item-lateral" aria-current={atual ? "page" : undefined} title={t(dica)} onClick={onClick}>
+        <Icone nome={icone} /><span className="nome">{t(nome)}</span>{extra != null && <span className="extra">{extra}</span>}
       </button>
     </li>
   );
@@ -101,6 +103,7 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
   aberta: boolean; fechar: () => void;
 }) {
   const admin = usuario.papel === "admin";
+  const { t, idioma, setIdioma } = useIdioma();
   const carteiras = useCarteiras();
   const avisos = useAvisosMedia();   // sessão 16: o número de avisos de média não vistos
   const avisosR = useAvisosRastreador();   // sessão 23: + os dos rastreadores salvos
@@ -119,29 +122,29 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
   return (
     <>
       {aberta && <div className="veu veu-lateral" onClick={fechar} aria-hidden />}
-      <aside className={`barra-lateral${aberta ? " aberta" : ""}`} ref={caixa} aria-label="Navegação principal">
+      <aside className={`barra-lateral${aberta ? " aberta" : ""}`} ref={caixa} aria-label={t("Navegação principal")}>
         <div className="marca">
           <Logo />
-          <div>Análise Gráfica<small>rastreador de capital</small></div>
-          <button type="button" className="botao fantasma so-estreito fechar-lateral" onClick={fechar} aria-label="Fechar o menu">✕</button>
+          <div>Análise Gráfica<small>{t("rastreador de capital")}</small></div>
+          <button type="button" className="botao fantasma so-estreito fechar-lateral" onClick={fechar} aria-label={t("Fechar o menu")}>✕</button>
         </div>
 
-        <nav aria-label="Áreas">
-          <span className="rotulo-grupo" id="grupo-analise">Análise</span>
+        <nav aria-label={t("Áreas")}>
+          <span className="rotulo-grupo" id="grupo-analise">{t("Análise")}</span>
           <ul aria-labelledby="grupo-analise">
-            <ItemLateral icone="ativo" nome="Ativo" extra={ativo} atual={area === "ativo"} onClick={area_("ativo")}
-                         dica={`Análise de um ativo (agora: ${ativo}) — visão geral, gráfico, RSI, liquidez e setups`} />
-            <ItemLateral icone="mercado" nome="Mercado" atual={area === "mercado"} onClick={area_("mercado")}
-                         dica="O mercado inteiro: valor de mercado por setor, radar de capital e on-chain do bitcoin" />
-            <ItemLateral icone="carteiras" nome="Carteiras" extra={carteiras.data?.carteiras.length} atual={area === "carteiras"}
-                         onClick={area_("carteiras")} dica="As suas listas de ativos" />
-            <ItemLateral icone="alertas" nome="Alertas" atual={pagina === "alertas"} onClick={pag("alertas")}
-                         extra={naoVistos ? <span className="selo-contador" aria-label={`${naoVistos} não vistos`}>{naoVistos}</span> : undefined}
+            <ItemLateral icone="ativo" nome={tt("Ativo")} extra={ativo} atual={area === "ativo"} onClick={area_("ativo")}
+                         dica={t("Análise de um ativo (agora: {ativo}) — visão geral, gráfico, RSI, liquidez e setups", { ativo })} />
+            <ItemLateral icone="mercado" nome={tt("Mercado")} atual={area === "mercado"} onClick={area_("mercado")}
+                         dica={tt("O mercado inteiro: valor de mercado por setor, radar de capital e on-chain do bitcoin")} />
+            <ItemLateral icone="carteiras" nome={tt("Carteiras")} extra={carteiras.data?.carteiras.length} atual={area === "carteiras"}
+                         onClick={area_("carteiras")} dica={tt("As suas listas de ativos")} />
+            <ItemLateral icone="alertas" nome={tt("Alertas")} atual={pagina === "alertas"} onClick={pag("alertas")}
+                         extra={naoVistos ? <span className="selo-contador" aria-label={t("{n} não vistos", { n: naoVistos })}>{naoVistos}</span> : undefined}
                          dica={sistema("alertas").dica} />
           </ul>
           {admin && (
             <>
-              <span className="rotulo-grupo" id="grupo-admin">Administração</span>
+              <span className="rotulo-grupo" id="grupo-admin">{t("Administração")}</span>
               <ul aria-labelledby="grupo-admin">
                 {(["agenda", "bilhetes", "admin"] as const).map((id) => (
                   <ItemLateral key={id} icone={id} nome={sistema(id).nome} dica={sistema(id).dica} atual={pagina === id} onClick={pag(id)} />
@@ -153,25 +156,32 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
 
         <div className="rodape-lateral">
           <ul>
-            <ItemLateral icone="uso" nome="Tempo de uso" dica={sistema("uso").dica} atual={pagina === "uso"} onClick={pag("uso")} />
-            <ItemLateral icone="seguranca" nome="Configurações" dica={`${sistema("seguranca").nome}: ${sistema("seguranca").dica}`}
+            <ItemLateral icone="uso" nome={tt("Tempo de uso")} dica={sistema("uso").dica} atual={pagina === "uso"} onClick={pag("uso")} />
+            <ItemLateral icone="seguranca" nome={tt("Configurações")} dica={`${t(sistema("seguranca").nome)}: ${t(sistema("seguranca").dica)}`}
                          atual={pagina === "seguranca"} onClick={pag("seguranca")} />
           </ul>
-          <div className="tema-lateral" role="group" aria-label="Tema">
-            {[["auto", "Auto"], ["dark", "Escuro"], ["light", "Claro"]].map(([id, nome]) => (
+          <div className="tema-lateral" role="group" aria-label={t("Tema")}>
+            {[["auto", tt("Auto")], ["dark", tt("Escuro")], ["light", tt("Claro")]].map(([id, nome]) => (
               <button key={id} type="button" className="chip" aria-pressed={tema === id} onClick={() => setTema(id)}
-                      title={id === "auto" ? "Segue o tema do sistema" : undefined}>{nome}</button>
+                      title={id === "auto" ? t("Segue o tema do sistema") : undefined}>{t(nome)}</button>
+            ))}
+          </div>
+          {/* sessão 37 (pedido do usuário): o idioma ao lado do tema, lembrado neste navegador */}
+          <div className="tema-lateral" role="group" aria-label={t("Idioma")}>
+            {([["pt", "PT", tt("Português")], ["en", "EN", tt("Inglês")]] as [Idioma, string, string][]).map(([id, sigla, nome]) => (
+              <button key={id} type="button" className="chip" aria-pressed={idioma === id} onClick={() => setIdioma(id)}
+                      title={t(nome)} lang={id === "en" ? "en" : "pt-BR"}>{sigla}</button>
             ))}
           </div>
           <button type="button" className="conta-lateral" aria-current={pagina === "conta" ? "page" : undefined}
-                  onClick={pag("conta")} title={sistema("conta").dica}>
+                  onClick={pag("conta")} title={t(sistema("conta").dica)}>
             <span className="avatar" aria-hidden>{usuario.nome.slice(0, 1).toUpperCase()}</span>
             <span className="ident">
               <b>{usuario.nome}{admin && <span className="selo selo-admin">admin</span>}</b>
-              <small>Conta e detalhes</small>
+              <small>{t("Conta e detalhes")}</small>
             </span>
           </button>
-          <button type="button" className="item-lateral sair" onClick={sair}><Icone nome="sair" /><span className="nome">Sair</span></button>
+          <button type="button" className="item-lateral sair" onClick={sair}><Icone nome="sair" /><span className="nome">{t("Sair")}</span></button>
         </div>
       </aside>
     </>
