@@ -477,6 +477,49 @@ def medo_carteira(uid: str, cid: str) -> dict:
                   "nota": NOTA_MEDO_DIARIO})
 
 
+
+# sessão 38: o que aconteceu DEPOIS das entradas em medo extremo ou ganância extrema (oferecido na sessão 36)
+NOTA_ESTUDO_MEDO = (
+    "Caso = o fechamento do dia em que o índice diário ENTROU no extremo (abaixo de 25 ou de 76 para cima). Retorno = o "
+    "fechamento 5, 20 e 60 pregões depois. Base = o mesmo retorno a partir de um dia QUALQUER dos mesmos ativos. Teste de "
+    "Mann-Whitney, correção de Benjamini-Hochberg entre as células e as duas metades do período. O índice histórico usa "
+    "só os componentes com série. Descreve o passado; não é recomendação.")
+
+
+def _series_medo(tickers) -> tuple[dict, list[str]]:
+    """ticker → (índice diário, fechamento); quem não tem histórico vai para `fora` (não derruba os outros)."""
+    def um(t: str):
+        try:
+            m = medo_diario(t)
+            return t, (m["serie"], m["fechamento"])
+        except Exception:  # noqa: BLE001
+            return t, None
+    with ThreadPoolExecutor(6) as ex:
+        pares = list(ex.map(um, tickers))
+    return {t: v for t, v in pares if v is not None}, [t for t, v in pares if v is None]
+
+
+@memo_ttl(3600)
+def medo_estudo(texto: str) -> dict:
+    """O estudo dos extremos de UM ativo (página do ativo)."""
+    a = ativo(texto)
+    series, fora = _series_medo([a.ticker])
+    if not series:
+        raise ValueError(f"{a.ticker}: sem histórico para o índice diário de medo × ganância.")
+    return limpo({"ticker": a.ticker, **an_medo.estudo_extremos(series), "nota": NOTA_ESTUDO_MEDO})
+
+
+@memo_ttl(3600)
+def _medo_estudo_ativos(tickers: tuple[str, ...]) -> dict:
+    series, fora = _series_medo(tickers)
+    return limpo({**an_medo.estudo_extremos(series), "fora": fora, "nota": NOTA_ESTUDO_MEDO})
+
+
+def medo_estudo_carteira(uid: str, cid: str) -> dict:
+    """O estudo com os ativos da carteira JUNTOS (mais casos; no máximo 3 por semana). Confere o dono antes."""
+    itens = tuple(sorted({x["ticker"] for x in ac_carteira.ver(uid, cid)["itens"]}))
+    return _medo_estudo_ativos(itens)
+
 # ------------------------------------------------------------------ eventos
 @memo_ttl(1800)
 def eventos(texto: str) -> dict:

@@ -4,6 +4,7 @@
 // (azul = compra/positivo, vermelho = venda/negativo).
 import { type KeyboardEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { useDica } from "./base";
+import { useIdioma } from "../util/idioma";
 
 export function useLargura<T extends HTMLElement>(): [React.RefObject<T>, number] {
   const ref = useRef<T>(null);
@@ -38,6 +39,7 @@ export function BarrasDivergentes(props: {
   rotuloAria?: string; rotuloClique?: string;
   corPos?: string; corNeg?: string; colRotulo?: number;
 }) {
+  const { t } = useIdioma();
   const [ref, largura] = useLargura<HTMLDivElement>();
   const { mostrar, esconder } = useDica();
   const alturaLinha = props.altura ?? 30;
@@ -49,9 +51,9 @@ export function BarrasDivergentes(props: {
   const H = props.linhas.length * alturaLinha + 22;
   return (
     <div ref={ref}>
-      <svg className="viz" width={largura} height={H} role={props.aoClicar ? "group" : "img"} aria-label={props.rotuloAria ?? "Saldo por período"}>
-        <text x={meio - 6} y={12} textAnchor="end">{props.rotuloNeg ?? "← venda"}</text>
-        <text x={meio + 6} y={12}>{props.rotuloPos ?? "compra →"}</text>
+      <svg className="viz" width={largura} height={H} role={props.aoClicar ? "group" : "img"} aria-label={props.rotuloAria ?? t("Saldo por período")}>
+        <text x={meio - 6} y={12} textAnchor="end">{props.rotuloNeg ?? t("← venda")}</text>
+        <text x={meio + 6} y={12}>{props.rotuloPos ?? t("compra →")}</text>
         <line className="eixo" x1={meio} x2={meio} y1={18} y2={H} />
         {props.linhas.map((l, i) => {
           const y = 22 + i * alturaLinha;
@@ -67,7 +69,7 @@ export function BarrasDivergentes(props: {
             <g key={l.chave} opacity={l.esmaecido ? 0.45 : 1} style={{ cursor: props.aoClicar ? "pointer" : undefined }}
                onClick={() => props.aoClicar?.(l.chave)}
                {...(props.aoClicar ? {
-                 role: "button", tabIndex: 0, "aria-label": `${l.rotulo}: ${l.valor === null ? "sem dados" : l.texto}${props.rotuloClique ? ` — ${props.rotuloClique}` : ""}`,
+                 role: "button", tabIndex: 0, "aria-label": `${l.rotulo}: ${l.valor === null ? t("sem dados") : l.texto}${props.rotuloClique ? ` — ${props.rotuloClique}` : ""}`,
                  onKeyDown: (e: KeyboardEvent<SVGGElement>) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.aoClicar?.(l.chave); } },
                } : {})}
                onMouseMove={(e) => l.dica && mostrar(e, l.dica)} onMouseLeave={esconder}>
@@ -75,7 +77,7 @@ export function BarrasDivergentes(props: {
               <text x={0} y={y + alturaLinha / 2 + 4} className="rotulo-forte">{l.rotulo}</text>
               {l.valor !== null && <path d={barraPath(meio, x1, y + (alturaLinha - 14) / 2, 14)} fill={cor} />}
               <text x={l.valor === null ? meio + 6 : xTexto} y={y + alturaLinha / 2 + 4}
-                    textAnchor={l.valor === null || ladoDireito ? "start" : "end"}>{l.valor === null ? "sem dados" : l.texto}</text>
+                    textAnchor={l.valor === null || ladoDireito ? "start" : "end"}>{l.valor === null ? t("sem dados") : l.texto}</text>
               {l.detalhe && <text x={largura} y={y + alturaLinha / 2 + 4} textAnchor="end">{l.detalhe}</text>}
             </g>
           );
@@ -93,11 +95,12 @@ export function GraficoLinha(props: {
   formatar: (v: number) => string; referencia?: number; faixas?: { de: number; ate: number; cor: string; nome: string }[];
   rotulo: string;
 }) {
+  const { t } = useIdioma();
   const [ref, largura] = useLargura<HTMLDivElement>();
   const [foco, setFoco] = useState<number | null>(null);
   const pts = props.pontos.filter((p) => p.valor !== null) as { data: string; valor: number }[];
   const H = props.altura ?? 180, m = { e: 44, d: 8, t: 8, b: 22 };
-  if (pts.length < 2) return <div className="apagado pequeno">Sem pontos suficientes.</div>;
+  if (pts.length < 2) return <div className="apagado pequeno">{t("Sem pontos suficientes.")}</div>;
   const vals = pts.map((p) => p.valor);
   const [y0, y1] = props.dominio ?? [Math.min(...vals, props.referencia ?? Infinity), Math.max(...vals, props.referencia ?? -Infinity)];
   const pad = (y1 - y0) * 0.06 || 1;
@@ -112,7 +115,10 @@ export function GraficoLinha(props: {
   // sessão 24 (revisão ECC, 3.3): o nome do gráfico diz o essencial (início, fim, mínimo, máximo) e há tabela
   const iMin = vals.indexOf(Math.min(...vals)), iMax = vals.indexOf(Math.max(...vals));
   const dBr = (s: string) => s.split("-").reverse().join("/");
-  const resumo = `${props.rotulo}: de ${props.formatar(pts[0].valor)} em ${dBr(pts[0].data)} a ${props.formatar(pts[pts.length - 1].valor)} em ${dBr(pts[pts.length - 1].data)}; mínimo ${props.formatar(vals[iMin])} em ${dBr(pts[iMin].data)}, máximo ${props.formatar(vals[iMax])} em ${dBr(pts[iMax].data)}`;
+  const resumo = t("{rotulo}: de {v0} em {d0} a {v1} em {d1}; mínimo {vmin} em {dmin}, máximo {vmax} em {dmax}", {
+    rotulo: props.rotulo, v0: props.formatar(pts[0].valor), d0: dBr(pts[0].data), v1: props.formatar(pts[pts.length - 1].valor),
+    d1: dBr(pts[pts.length - 1].data), vmin: props.formatar(vals[iMin]), dmin: dBr(pts[iMin].data), vmax: props.formatar(vals[iMax]),
+    dmax: dBr(pts[iMax].data) });
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <svg className="viz" width={largura} height={H} role="img" aria-label={resumo}
@@ -160,15 +166,16 @@ export function GraficoLinha(props: {
 /** Os números do gráfico de linha (regra dataviz: todo gráfico tem tabela), do mais recente para o mais antigo;
  *  com muitos pontos, um a cada k (no máximo ~120 linhas), sempre com o último. */
 export function TabelaDaLinha({ pontos, formatar, rotulo }: { pontos: { data: string; valor: number }[]; formatar: (v: number) => string; rotulo: string }) {
+  const { t } = useIdioma();
   const passo = Math.max(1, Math.ceil(pontos.length / 120));
   const linhas = pontos.filter((_, i) => (pontos.length - 1 - i) % passo === 0).reverse();
   return (
     <details className="tabela-grafico">
-      <summary className="pequeno apagado">Ver os números{passo > 1 ? ` (1 a cada ${passo})` : ""}</summary>
+      <summary className="pequeno apagado">{t("Ver os números")}{passo > 1 ? " " + t("(1 a cada {n})", { n: passo }) : ""}</summary>
       <div className="tabela-rolagem" style={{ maxHeight: 260 }}>
         <table className="dados compacta">
           <caption className="apagado pequeno" style={{ textAlign: "left", captionSide: "top" }}>{rotulo}</caption>
-          <thead><tr><th>Data</th><th>Valor</th></tr></thead>
+          <thead><tr><th>{t("Data")}</th><th>{t("Valor")}</th></tr></thead>
           <tbody>{linhas.map((p) => <tr key={p.data}><td className="num">{p.data.split("-").reverse().join("/")}</td><td className="num">{formatar(p.valor)}</td></tr>)}</tbody>
         </table>
       </div>

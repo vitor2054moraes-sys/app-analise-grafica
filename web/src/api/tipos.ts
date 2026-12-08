@@ -1,11 +1,13 @@
 // Contrato da API (espelha analisegrafica/api/servicos.py). Campos numéricos podem vir
 // null quando a fonte não tem o dado — a interface mostra "—", nunca inventa.
+import { tt } from "../util/idioma";
 
 export type Periodo = "10a" | "5a" | "1a" | "6m" | "1m" | "1s" | "1d";
 export const PERIODOS: Periodo[] = ["10a", "5a", "1a", "6m", "1m", "1s", "1d"];
 export const PERIODOS_GRAFICO: Periodo[] = ["1d", "1s", "1m", "6m", "1a", "5a", "10a"];
 export const ROTULO: Record<Periodo, string> = {
-  "10a": "10 anos", "5a": "5 anos", "1a": "1 ano", "6m": "6 meses", "1m": "1 mês", "1s": "1 semana", "1d": "1 dia",
+  "10a": tt("10 anos"), "5a": tt("5 anos"), "1a": tt("1 ano"), "6m": tt("6 meses"), "1m": tt("1 mês"), "1s": tt("1 semana"),
+  "1d": tt("1 dia"),
 };
 
 export type Classe = "acao" | "etf" | "cripto" | "indice" | "cambio";
@@ -78,6 +80,20 @@ export interface LeituraMedo {
   variacao_1?: number | null; variacao_5?: number | null; pregoes_na_faixa?: number; motivo?: string;
 }
 export interface MedoCarteira { ativos: Record<string, LeituraMedo>; faixas: { ate: number; nome: string }[]; nota: string }
+/** Sessão 38: o que aconteceu DEPOIS das entradas nos extremos × um dia qualquer (retornos em %; subiu em fração;
+ *  `ResumoRetorno` é o mesmo do estudo do Rastreador). */
+export interface CelulaEstudoMedo {
+  lado: "medo" | "ganancia"; horizonte: number; n: number; n_antes_do_limite: number; n_base: number;
+  casos: ResumoRetorno | null; base: ResumoRetorno | null; p: number | null; q: number | null;
+  metades: (number | null)[] | null; estavel: boolean | null; diferenca?: number;
+  veredito: "diferenca" | "sem_vantagem" | "poucos_casos"; sentido?: "mais" | "menos";
+}
+export interface CasoEstudoMedo { data: string; ticker: string; lado: "medo" | "ganancia"; valor: number; [r: string]: string | number | null }
+export interface EstudoMedo {
+  ticker?: string; horizontes: number[]; celulas: CelulaEstudoMedo[]; casos: CasoEstudoMedo[]; n_ativos: number;
+  n_entradas: number; n_min: number; max_por_semana: number | null; de: string | null; ate: string | null;
+  fora?: string[]; nota: string;
+}
 export interface Medo {
   ticker: string; diario?: LeituraMedo;
   indice: { valor: number | null; faixa: string; n_componentes: number; por_grupo?: { ativo: number | null; mercado: number | null } };

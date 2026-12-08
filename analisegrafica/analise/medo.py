@@ -29,6 +29,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
+
+from .backtest import benjamini_hochberg
 
 FAIXAS = [(25, "Medo extremo"), (45, "Medo"), (56, "Neutro"), (76, "Ganância"), (101, "Ganância extrema")]
 MEDO_EXTREMO = 25        # abaixo disso: medo extremo (as mesmas bordas das FAIXAS; o teste confere)
@@ -231,3 +234,123 @@ def iv_atm_30d(cadeia: pd.DataFrame, preco: float) -> float | None:
     strike = v.loc[(v["strike"] - preco).abs().idxmin(), "strike"]
     iv = v[v["strike"] == strike]["impliedVolatility"].mean()
     return float(iv) if np.isfinite(iv) else None
+
+
+# ------------------------------------------------------------------ sessão 38: o que aconteceu DEPOIS dos extremos
+# Pedido oferecido na sessão 36 e feito na 38 ("realize as pendências"): nas entradas em medo extremo ou ganância
+# extrema, o retorno dos pregões seguintes × o de um dia QUALQUER do mesmo ativo (a taxa-base), com o teste, a
+# correção de Benjamini-Hochberg entre as células e as duas metades do período (princípio 2).
+HORIZONTES_ESTUDO = (5, 20, 60)   # pregões (na cripto, dias) depois do FECHAMENTO do dia da entrada
+N_MIN_ESTUDO = 20                 # menos casos que isso: a célula só descreve, não testa
+MAX_POR_SEMANA = 3                # carteira: um pânico geral não vira 10 casos "independentes" na mesma semana
+ALFA_ESTUDO = 0.05
+MAX_BASE_ESTUDO = 40_000          # amostra da taxa-base para o teste (sorteio fixo)
+MIN_POR_METADE = 5
+MAX_CASOS_LISTA = 40
+
+
+def _um_por_horizonte(ev: pd.DataFrame, h: int) -> pd.DataFrame:
+    """No mesmo ativo, uma entrada só conta se a anterior que contou ficou h pregões para trás (sem sobrepor janelas)."""
+    manter = []
+    for _, g in ev.sort_values("i").groupby("ticker", sort=False):
+        ultimo = -10**9
+        for idx, i in zip(g.index, g["i"]):
+            if i - ultimo >= h:
+                manter.append(idx)
+                ultimo = i
+    return ev.loc[manter]
+
+
+def _resumo(x: np.ndarray) -> dict:
+    return {"subiu": float((x > 0).mean()), "mediana": float(np.median(x) * 100), "media": float(np.mean(x) * 100)}
+
+
+def estudo_extremos(series: dict[str, tuple[pd.Series, pd.Series]], horizontes: tuple[int, ...] = HORIZONTES_ESTUDO,
+                    semente: int = 23) -> dict:
+    """`series` = ticker → (índice diário de medo × ganância, fechamento no mesmo índice).
+
+    - Caso = o fechamento do dia em que o índice ENTROU no extremo (`entradas_em_extremo`); o índice desse dia só usa
+      dados até esse fechamento, então entrar nele não olha o futuro. Retorno = fechamento h pregões depois ÷ esse.
+    - Base = o mesmo retorno a partir de QUALQUER dia com índice calculado (mesmos ativos, mesmo período).
+    - Mesmo ativo: um caso por horizonte (janelas sem sobrepor). Vários ativos: no máximo MAX_POR_SEMANA casos por
+      semana (sorteio fixo).
+    - Teste de Mann-Whitney bilateral contra a base; q de Benjamini-Hochberg entre as células testadas; "subiu" com a
+      mesma diferença (sinal) nas duas metades do período. Só 'diferenca' se q < 5% E estável."""
+    eventos, base = [], {h: [] for h in horizontes}
+    de = ate = None
+    for t, (indice, fech) in series.items():
+        s = indice.dropna()
+        if len(s) < 2:
+            continue
+        f = fech.reindex(s.index)
+        f = f.where(f > 0)
+        futs = {h: (f.shift(-h) / f - 1).replace([np.inf, -np.inf], np.nan) for h in horizontes}
+        for h in horizontes:
+            b = futs[h].dropna()
+            base[h].append(pd.DataFrame({"data": b.index, "ret": b.to_numpy()}))
+        de = min(de, s.index[0]) if de is not None else s.index[0]
+        ate = max(ate, s.index[-1]) if ate is not None else s.index[-1]
+        pos = pd.Series(np.arange(len(s)), index=s.index)
+        for e in entradas_em_extremo(s):
+            i = int(pos[e["data"]])
+            eventos.append({"data": e["data"], "ticker": t, "lado": e["lado"], "valor": e["valor"], "i": i,
+                            **{f"r{h}": futs[h].iat[i] for h in horizontes}})
+    ev_todos = pd.DataFrame(eventos, columns=["data", "ticker", "lado", "valor", "i", *[f"r{h}" for h in horizontes]])
+    rng = np.random.default_rng(semente)
+    ev_todos["sorteio"] = rng.random(len(ev_todos))
+    varios = len(series) > 1
+
+    celulas, pvals = [], {}
+    for lado in ("medo", "ganancia"):
+        for h in horizontes:
+            col = f"r{h}"
+            bdf = pd.concat(base[h], ignore_index=True) if base[h] else pd.DataFrame({"data": [], "ret": []})
+            b = bdf["ret"].to_numpy(dtype=float)
+            ev = ev_todos[(ev_todos["lado"] == lado)].dropna(subset=[col])
+            ev = _um_por_horizonte(ev, h) if len(ev) else ev
+            antes = len(ev)
+            if varios and len(ev):
+                semana = pd.DatetimeIndex(ev["data"]).to_period("W-MON").astype(str)
+                ev = ev.assign(semana=semana).sort_values(["semana", "sorteio"]).groupby("semana").head(MAX_POR_SEMANA)
+            r = ev[col].to_numpy(dtype=float)
+            cel = {"lado": lado, "horizonte": h, "n": int(len(r)), "n_antes_do_limite": int(antes),
+                   "n_base": int(len(b)), "casos": _resumo(r) if len(r) else None,
+                   "base": _resumo(b) if len(b) else None, "p": None, "q": None, "metades": None, "estavel": None}
+            if len(r) < N_MIN_ESTUDO or not len(b):
+                cel["veredito"] = "poucos_casos"
+            else:
+                amostra = b if len(b) <= MAX_BASE_ESTUDO else rng.choice(b, MAX_BASE_ESTUDO, replace=False)
+                cel["p"] = float(stats.mannwhitneyu(r, amostra, alternative="two-sided").pvalue)
+                corte = ev["data"].sort_values().iloc[len(ev) // 2]
+                dif = cel["casos"]["subiu"] - cel["base"]["subiu"]
+                metades = []
+                for primeira in (True, False):
+                    sel_ev = (ev["data"] < corte) if primeira else (ev["data"] >= corte)
+                    sel_b = (bdf["data"] < corte) if primeira else (bdf["data"] >= corte)
+                    x, bm = ev.loc[sel_ev, col].to_numpy(dtype=float), b[sel_b.to_numpy()]
+                    metades.append(None if len(x) < MIN_POR_METADE or not len(bm)
+                                   else float((x > 0).mean() - (bm > 0).mean()))
+                cel["metades"] = metades
+                cel["diferenca"] = float(dif)
+                cel["estavel"] = bool(all(m is not None and m != 0 and np.sign(m) == np.sign(dif) for m in metades))
+                pvals[f"{lado}{h}"] = cel["p"]
+            celulas.append(cel)
+    qs = benjamini_hochberg(pvals)
+    for cel in celulas:
+        chave = f"{cel['lado']}{cel['horizonte']}"
+        if chave in qs:
+            cel["q"] = float(qs[chave])
+            cel["veredito"] = "diferenca" if cel["q"] < ALFA_ESTUDO and cel["estavel"] else "sem_vantagem"
+            if cel["veredito"] == "diferenca":
+                cel["sentido"] = "mais" if cel["casos"]["mediana"] > cel["base"]["mediana"] else "menos"
+
+    recentes = ev_todos.sort_values("data", ascending=False).head(MAX_CASOS_LISTA)
+    casos = [{"data": d.strftime("%Y-%m-%d"), "ticker": t, "lado": lado, "valor": round(float(v), 1),
+              **{f"r{h}": (None if pd.isna(x) else round(float(x) * 100, 2)) for h, x in zip(horizontes, rs)}}
+             for d, t, lado, v, *rs in recentes[["data", "ticker", "lado", "valor", *[f"r{h}" for h in horizontes]]]
+             .itertuples(index=False)]
+    return {"horizontes": list(horizontes), "celulas": celulas, "casos": casos, "n_ativos": len(series),
+            "n_entradas": int(len(ev_todos)), "n_min": N_MIN_ESTUDO, "max_por_semana": MAX_POR_SEMANA if varios else None,
+            "de": de.strftime("%Y-%m-%d") if de is not None else None,
+            "ate": ate.strftime("%Y-%m-%d") if ate is not None else None}
+

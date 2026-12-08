@@ -26,6 +26,8 @@ export function traduzir(idioma: Idioma, pt: string, vars?: Variaveis): string {
 export const tt = (s: string) => s;
 
 type Contexto = { idioma: Idioma; setIdioma: (i: Idioma) => void; t: (pt: string, vars?: Variaveis) => string };
+/** O tipo do t() para funções que montam texto fora de componente (recebem o t de quem chama). */
+export type Traduzir = Contexto["t"];
 const Ctx = createContext<Contexto>({ idioma: "pt", setIdioma: () => {}, t: (pt, vars) => traduzir("pt", pt, vars) });
 
 export function ProvedorIdioma({ children }: { children: ReactNode }) {

@@ -5,7 +5,7 @@ import type {
   Analogos, ConfigRsi, GestaoRisco, EstudoIguais, EstudoRegioes, ToposFundosIguais, Liquidez, LivroOfertas, MapaLiquidez, MesesRegiao, RegioesLiquidez, PeriodoRsi, PosEvento, Rsi, Carteira, Carteiras, Categoria, Intervalo, Janela, ResultadoBusca, Sopr, Squeeze, TipoAtivo, ValorOutros, ComparaRelatorio, RelatorioCarteira, AgendarRelatorio, ListaCripto, PainelCripto, EventosCripto, LivroTempo, PeriodoLivro, UsoResumo, UsoConfig,
   ContextoPeriodo, DetalheSetup, Escala, EstadoAuth, Eventos, FontesSeguranca, Grafico, Medo, MeusDados, Padroes, Papel, PedidoConfig,
   PedidoTeste, Periodo, Radar, Radar13F, Resumo, Risco, Setups, TipoBilhete, Usuario, ValorMercado, Backups,
-  Varredura, Verificacao, AjudaRastreador, ResultadoRastreador, IntervaloRastreador, UniversoRastreador, TendenciaMacro, RastreadorSalvo, RastreadoresSalvos, AvisosRastreador,
+  Varredura, Verificacao, AjudaRastreador, ResultadoRastreador, IntervaloRastreador, UniversoRastreador, TendenciaMacro, RastreadorSalvo, RastreadoresSalvos, AvisosRastreador, EstudoMedo,
 } from "./tipos";
 
 export class ErroApi extends Error {
@@ -127,6 +127,15 @@ export const useMedoCarteira = (cid: string | null) =>
     queryKey: ["medo-carteira", cid], enabled: !!cid, staleTime: 15 * MIN, retry: 0, refetchInterval: 15 * MIN,
     queryFn: ({ queryKey, signal }) => obter<MedoCarteira>(`/api/carteiras/${enc(cid ?? "")}/medo`, { signal }, repeticao(queryKey)),
   });
+
+/** Sessão 38: o estudo dos extremos — do ativo, ou dos ativos da carteira juntos. Só busca quando `ligado`. */
+export const useEstudoMedo = (t: string, ligado = true) =>
+  useQuery({ queryKey: ["medo-estudo", t], enabled: ligado, staleTime: 60 * MIN, retry: 0,
+             queryFn: ({ signal }) => obter<EstudoMedo>(`/api/ativos/${enc(t)}/medo/estudo`, { signal }) });
+
+export const useEstudoMedoCarteira = (cid: string | null, ligado = true) =>
+  useQuery({ queryKey: ["medo-estudo-carteira", cid], enabled: !!cid && ligado, staleTime: 60 * MIN, retry: 0,
+             queryFn: ({ signal }) => obter<EstudoMedo>(`/api/carteiras/${enc(cid ?? "")}/medo/estudo`, { signal }) });
 
 export const useCarteira = (cid: string | null) =>
   useQuery({

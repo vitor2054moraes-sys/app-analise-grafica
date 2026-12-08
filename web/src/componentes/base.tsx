@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState, type KeyboardEvent as TeclaReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useIdioma } from "../util/idioma";
 
 export function Painel(props: {
   titulo: string; subtitulo?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; id?: string;
@@ -24,10 +25,11 @@ export function Estado<T>(props: {
   carregando?: string;
   children: (d: T) => ReactNode;
 }) {
-  if (props.q.isLoading) return <div className="carregando">{props.carregando ?? "Carregando…"}</div>;
+  const { t } = useIdioma();
+  if (props.q.isLoading) return <div className="carregando">{props.carregando ?? t("Carregando…")}</div>;
   if (props.q.error) {
     const msg = props.q.error instanceof Error ? props.q.error.message : String(props.q.error);
-    return <div className="erro" role="alert">Não foi possível carregar: {msg}</div>;
+    return <div className="erro" role="alert">{t("Não foi possível carregar: {msg}", { msg })}</div>;
   }
   if (props.q.data === undefined) return null;
   return <>{props.children(props.q.data)}</>;
@@ -60,11 +62,12 @@ export function Numero({ rotulo, valor, ref_, dica }: { rotulo: string; valor: R
 
 /** Alterna gráfico ⇄ tabela (regra dataviz: todo gráfico tem tabela). */
 export function useAlternarTabela(): [boolean, ReactNode] {
+  const { t } = useIdioma();
   const [tabela, set] = useState(false);
   return [
     tabela,
     <button key="t" type="button" className="botao fantasma pequeno" aria-pressed={tabela} onClick={() => set((x) => !x)}>
-      {tabela ? "Ver gráfico" : "Ver tabela"}
+      {tabela ? t("Ver gráfico") : t("Ver tabela")}
     </button>,
   ];
 }

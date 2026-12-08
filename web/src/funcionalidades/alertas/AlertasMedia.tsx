@@ -8,11 +8,13 @@
 // extrema") — avisa quando o índice diário do ativo ENTRA no extremo. O aviso descreve uma condição; não diz o que fazer.
 // Cores: nada de verde/vermelho (só o Valor de mercado usa); lado com ▲/▼ e sinal; "chegou hoje" com ícone + rótulo.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useAlertasCarteira, useAvisosMedia, useMutacoesAlertas } from "../../api/cliente";
+import { useAlertasCarteira, useAvisosMedia, useEstudoMedoCarteira, useMutacoesAlertas } from "../../api/cliente";
 import type { AlertasCarteira, AvisoMedia, ComoChegou, DirecaoAlvo, LadosMedo, MediaAgora, NivelSR, RegraMedia, TipoMedia } from "../../api/tipos";
 import { Painel } from "../../componentes/base";
 import { data, moedaDe, pct, precoDe, precoEm } from "../../util/formato";
+import { useIdioma } from "../../util/idioma";
 import { ondeEsta } from "../liquidez/PainelRegioes";
+import { EstudoExtremos } from "../medo/EstudoExtremos";
 import { valorMedo } from "../medo/PainelMedo";
 
 const SUGERIDAS = [200, 100, 56, 50, 21, 9];
@@ -263,7 +265,22 @@ function FormMedo({ d, cid }: { d: AlertasCarteira; cid: string }) {
         <p className="pequeno" role="status">{criarMedo.data.criadas ? "Alerta de medo × ganância criado." : "Esse alerta já existia: os extremos foram atualizados."}</p>
       )}
       {criarMedo.error && <div className="erro pequeno" role="alert">{(criarMedo.error as Error).message}</div>}
+      <EstudoDaCarteira cid={cid} />
     </form>
+  );
+}
+
+/** Sessão 38: antes de criar o alerta, o que aconteceu depois das entradas nos extremos com os ativos DESTA carteira
+ *  juntos. Só calcula quando a pessoa abre. */
+function EstudoDaCarteira({ cid }: { cid: string }) {
+  const { t } = useIdioma();
+  const [aberto, setAberto] = useState(false);
+  const q = useEstudoMedoCarteira(cid, aberto);
+  return (
+    <details onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="pequeno">{t("O que aconteceu depois das entradas nos extremos (ativos desta carteira juntos)")}</summary>
+      {aberto && <EstudoExtremos q={q} juntos />}
+    </details>
   );
 }
 

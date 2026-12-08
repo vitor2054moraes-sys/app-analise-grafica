@@ -18,6 +18,7 @@ import {
 } from "./funcionalidades/navegacao/BarraLateral";
 import { PainelTipo } from "./funcionalidades/navegacao/PainelTipo";
 import { PainelRisco } from "./funcionalidades/risco/PainelRisco";
+import { PainelEstudoMedo } from "./funcionalidades/medo/EstudoExtremos";
 import { AbaTempoUso, AvisoUso, useContadorUso } from "./funcionalidades/uso/TempoDeUso";
 import { AvisoAlertas, PaginaAlertas, useAvisosNovos } from "./funcionalidades/alertas/AlertasMedia";
 import { PainelEmailAlertas } from "./funcionalidades/alertas/EmailAlertas";
@@ -205,6 +206,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
                 <div className="grade-paineis">
                   <div className="col-7"><PainelCapital ticker={ativo} /></div>
                   <div className="col-5"><PainelMedo ticker={ativo} /></div>
+                  <div className="col-12"><PainelEstudoMedo ticker={ativo} /></div>
                   <div className="col-12"><PainelRisco ticker={ativo} /></div>
                 </div>
               )}

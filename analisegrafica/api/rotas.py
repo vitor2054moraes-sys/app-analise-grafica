@@ -125,6 +125,11 @@ async def medo(ticker: str):
     return await run_in_threadpool(s.medo, ticker)
 
 
+@ativos.get("/medo/estudo", summary="O que aconteceu depois das entradas em medo extremo ou ganância extrema (× um dia qualquer)")
+async def medo_estudo(ticker: str):
+    return await run_in_threadpool(s.medo_estudo, ticker)
+
+
 @ativos.get("/eventos", summary="Eventos nos próximos 30 dias, com contagem regressiva")
 async def eventos(ticker: str):
     return await run_in_threadpool(s.eventos, ticker)
@@ -387,6 +392,11 @@ async def carteira_alerta_medo(cid: str, pedido: PedidoAlertaMedo, request: Requ
 @carteira.get("/{cid}/medo", summary="Medo × ganância diário de cada ativo da carteira (0 = medo extremo, 100 = ganância extrema)")
 async def carteira_medo(cid: str, request: Request):
     return await run_in_threadpool(s.medo_carteira, _uid(request), cid)
+
+
+@carteira.get("/{cid}/medo/estudo", summary="O que aconteceu depois das entradas nos extremos, com os ativos da carteira juntos")
+async def carteira_medo_estudo(cid: str, request: Request):
+    return await run_in_threadpool(s.medo_estudo_carteira, _uid(request), cid)
 
 
 alertas = APIRouter(prefix="/api/alertas", tags=["alertas"], dependencies=[papel("usuario")])

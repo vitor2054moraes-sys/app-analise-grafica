@@ -801,6 +801,31 @@ Regras de dependência (de fora para dentro, nunca o contrário):
   - o conteúdo dos bilhetes, que são documentos em português.
 - **Alternativas que ficaram de fora:** chaves abstratas (`nav.ativo`), que tornam o código ilegível e exigem trocar
   tudo de uma vez, e bibliotecas de i18n, que seriam dependência nova.
+- **Etapa 2 (sessão 38):**
+  - a Visão geral do ativo: cabeçalho, Capital, Medo, Risco e o painel novo do estudo dos extremos (ADR-41);
+  - as peças comuns a todos os painéis: "Carregando…", erro de consulta, "Ver tabela", gráficos (rótulos, resumo para
+    leitor de tela, tabela dos números) e a tela de erro (`LimiteErro`, com um componente de função para usar o gancho);
+  - os rótulos dos períodos (`ROTULO`) marcados com `tt()` no contrato;
+  - `Traduzir` (o tipo do `t`) para funções que montam texto fora de componente (`linhas(t, …)` do Capital);
+  - uma nota do servidor pode ser chave do dicionário quando a tela a mostra inteira (`NOTA_ESTUDO_MEDO`): um teste em
+    Python confere que o texto de lá continua IGUAL à chave daqui.
+  - Continuam em português: os textos do servidor (leituras, métodos, nomes dos componentes do medo) e os números,
+    que seguem o formato pt-BR.
+
+### ADR-41 — O que aconteceu depois das entradas em medo ou ganância extremos (08/12/2026)
+- **Pedido:** oferecido na sessão 36 e feito na 38 ("realize as pendências que não necessitam exclusivamente de mim").
+- **Medida (princípio 2):** `medo.estudo_extremos` (puro):
+  - caso = o FECHAMENTO do dia em que o índice diário entrou no extremo (`entradas_em_extremo`); o índice desse dia só
+    usa dados até esse fechamento, então entrar nele não olha o futuro;
+  - retorno = o fechamento 5, 20 e 60 pregões depois; base = o mesmo retorno a partir de QUALQUER dia com índice;
+  - no mesmo ativo, janelas sem sobrepor (uma entrada a cada horizonte); com vários ativos, no máximo 3 casos por semana
+    (sorteio fixo), para um pânico geral não virar casos "independentes";
+  - Mann-Whitney bilateral contra a base, q de Benjamini-Hochberg entre as 6 células e a diferença de "subiu" com o mesmo
+    sinal nas duas metades do período; menos de 20 casos: a célula só descreve.
+- **Onde:** painel próprio na Visão geral (o ativo) e, no formulário do alerta de medo, os ativos da carteira JUNTOS
+  (só calcula quando a pessoa abre). Rotas `/api/ativos/{t}/medo/estudo` e `/api/carteiras/{id}/medo/estudo`.
+- **Resultado com dados reais (08/12/2026):** NVDA, MSFT e BTC sozinhos e os três juntos — NENHUMA célula com vantagem
+  (q ≥ 0,33). A tela diz "sem vantagem" e mostra os números e os casos.
 
 ## Onde mexer para…
 
