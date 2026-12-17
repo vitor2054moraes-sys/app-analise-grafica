@@ -66,7 +66,7 @@ def test_primeiro_acesso_exige_o_codigo_local_e_so_funciona_uma_vez():
 
 # ------------------------------------------------------------------ login, bloqueio, cookie
 def test_login_cookie_seguro_e_token_so_como_hash():
-    criar_conta()
+    criar_conta(fator=False)
     cli = novo_cli()
     r = cli.post("/api/auth/login", json={"email": "ADMIN@example.com", "senha": SENHA}, headers=APP)
     assert r.status_code == 200
@@ -103,7 +103,7 @@ def test_erro_generico_tempo_igual_e_bloqueio_progressivo():
 
 
 def test_login_certo_zera_o_limite_do_email():
-    criar_conta()
+    criar_conta(fator=False)
     cli = novo_cli()
     for _ in range(contas.MAX_FALHAS + 3):        # entrar várias vezes seguidas não trava quem acerta a senha
         r = cli.post("/api/auth/login", json={"email": "admin@example.com", "senha": SENHA}, headers=APP)
@@ -315,13 +315,26 @@ def test_auditoria_encadeada_detecta_alteracao(cli_admin):
 
 
 # ------------------------------------------------------------------ segundo fator pela API
-def test_segundo_fator_pela_api(cli_admin, monkeypatch):
-    seg = cli_admin.post("/api/conta/totp/iniciar", headers=APP).json()
+def _cli_sem_fator(papel="admin", email="admin@example.com"):
+    criar_conta(papel, email=email, fator=False)
+    return logar(novo_cli(), email)
+
+
+def _ativar(cli):
+    seg = cli.post("/api/conta/totp/iniciar", headers=APP).json()
+    cod = totp.codigo(seg["segredo"], int(time.time() // 30))
+    r = cli.post("/api/conta/totp/confirmar", json={"codigo": cod}, headers=APP).json()
+    return seg, cod, r
+
+
+def test_segundo_fator_pela_api(monkeypatch):
+    cli = _cli_sem_fator()
+    seg, cod, r = _ativar(cli)
     assert seg["uri"].startswith("otpauth://totp/")
     assert seg["qr"].startswith("data:image/svg+xml;base64,")          # sessão 32: o QR code do mesmo endereço
+    assert r["usuario"]["totp_ativo"] and not r["usuario"]["precisa_2fa"]
+    assert len(r["codigos_recuperacao"]) == 10 and len(set(r["codigos_recuperacao"])) == 10
     agora = time.time()
-    cod = totp.codigo(seg["segredo"], int(agora // 30))
-    assert cli_admin.post("/api/conta/totp/confirmar", json={"codigo": cod}, headers=APP).json()["usuario"]["totp_ativo"]
     cli = novo_cli()
     r = cli.post("/api/auth/login", json={"email": "admin@example.com", "senha": SENHA}, headers=APP)
     assert r.status_code == 401 and r.json().get("precisa_totp") is True
@@ -331,6 +344,128 @@ def test_segundo_fator_pela_api(cli_admin, monkeypatch):
     prox = totp.codigo(seg["segredo"], int((agora + 30) // 30))
     assert cli.post("/api/auth/login", json={"email": "admin@example.com", "senha": SENHA, "codigo": prox},
                     headers=APP).status_code == 200
+
+
+# ------------------------------------------------------------------ sessão 40: obrigatório para o admin + recuperação
+def test_admin_sem_segundo_fator_so_consegue_cadastra_lo():
+    cli = _cli_sem_fator()
+    assert cli.get("/api/auth/eu").json()["usuario"]["precisa_2fa"] is True
+    for rota in ("/api/conta/uso", "/api/admin/usuarios", "/api/carteiras"):
+        r = cli.get(rota)
+        assert r.status_code == 403 and r.json()["codigo"] == "pendencia_2fa", rota
+    assert cli.get("/api/conta/segundo-fator").json() == {"ativo": False, "obrigatorio": True, "codigos_restantes": 0}
+    _ativar(cli)
+    assert cli.get("/api/conta/uso").status_code == 200 and cli.get("/api/admin/usuarios").status_code == 200
+    r = cli.post("/api/conta/totp/desativar", json={"senha": SENHA}, headers=APP)
+    assert r.status_code == 403 and "obrigatório" in r.json()["erro"]      # o admin não desliga
+
+
+def test_cliente_nao_tem_pendencia_e_pode_desativar():
+    cli = _cli_sem_fator("cliente", "cliente@example.com")
+    assert cli.get("/api/conta/uso").status_code == 200
+    _ativar(cli)
+    assert cli.get("/api/conta/segundo-fator").json()["codigos_restantes"] == 10
+    r = cli.post("/api/conta/totp/desativar", json={"senha": SENHA}, headers=APP)
+    assert r.status_code == 200 and not r.json()["usuario"]["totp_ativo"]
+    assert cli.get("/api/conta/segundo-fator").json()["codigos_restantes"] == 0, "os códigos vão junto"
+
+
+def test_codigo_de_recuperacao_entra_uma_vez_e_avisa_quantos_restam():
+    cli = _cli_sem_fator("cliente", "cliente@example.com")
+    codigos = _ativar(cli)[2]["codigos_recuperacao"]
+    outro = novo_cli()
+    r = outro.post("/api/auth/login", json={"email": "cliente@example.com", "senha": SENHA,
+                                            "codigo": codigos[0].upper().replace("-", " ")}, headers=APP)
+    assert r.status_code == 200 and r.json()["usuario"]["recuperacao_restantes"] == 9
+    r = novo_cli().post("/api/auth/login", json={"email": "cliente@example.com", "senha": SENHA, "codigo": codigos[0]},
+                        headers=APP)
+    assert r.status_code == 401 and "já usado" in r.json()["erro"]
+    eventos = [x["evento"] for x in auditoria.listar(50)]
+    assert "codigo_recuperacao_usado" in eventos and "login_falha" in eventos
+
+
+def test_codigo_de_recuperacao_na_corrida_so_passa_uma_vez():
+    import threading
+    uid = criar_conta("cliente", email="cliente@example.com", fator=False)
+    contas.totp_iniciar(uid)
+    with banco.conexao() as c:
+        pend = c.execute("SELECT totp_pendente FROM usuarios WHERE id = ?", (uid,)).fetchone()[0]
+    from analisegrafica.acesso import cofre
+    _, codigos = contas.totp_confirmar(uid, totp.codigo(cofre.abrir_texto(pend), int(time.time() // 30)))
+    resultados, largada = [], threading.Barrier(8)
+
+    def tentar():
+        largada.wait()
+        try:
+            contas.login("cliente@example.com", SENHA, codigos[3], ip=f"10.0.0.{len(resultados)}")
+            resultados.append("ok")
+        except contas.ErroAcesso:
+            resultados.append("negado")
+    fios = [threading.Thread(target=tentar) for _ in range(8)]
+    for f in fios:
+        f.start()
+    for f in fios:
+        f.join()
+    assert resultados.count("ok") == 1, resultados
+
+
+def test_novos_codigos_pedem_senha_e_codigo_e_invalidam_os_antigos(monkeypatch):
+    cli = _cli_sem_fator("cliente", "cliente@example.com")
+    seg, _, r = _ativar(cli)
+    antigos = r["codigos_recuperacao"]
+    monkeypatch.setattr(time, "time", lambda t=time.time(): t + 30)
+    cod = totp.codigo(seg["segredo"], int(time.time() // 30))
+    assert cli.post("/api/conta/segundo-fator/codigos", json={"senha": "errada errada 1", "codigo": cod},
+                    headers=APP).status_code == 401
+    novos = cli.post("/api/conta/segundo-fator/codigos", json={"senha": SENHA, "codigo": cod},
+                     headers=APP).json()["codigos_recuperacao"]
+    assert len(novos) == 10 and not set(novos) & set(antigos)
+    assert novo_cli().post("/api/auth/login", json={"email": "cliente@example.com", "senha": SENHA,
+                                                     "codigo": antigos[0]}, headers=APP).status_code == 401
+    assert novo_cli().post("/api/auth/login", json={"email": "cliente@example.com", "senha": SENHA,
+                                                     "codigo": novos[0]}, headers=APP).status_code == 200
+
+
+def test_trocar_de_celular_pede_a_senha(cli_admin):
+    assert cli_admin.post("/api/conta/totp/iniciar", headers=APP).status_code == 401       # sem senha: não troca
+    assert cli_admin.post("/api/conta/totp/iniciar", json={"senha": "errada errada 1"}, headers=APP).status_code == 401
+    seg = cli_admin.post("/api/conta/totp/iniciar", json={"senha": SENHA}, headers=APP).json()
+    cod = totp.codigo(seg["segredo"], int(time.time() // 30))
+    r = cli_admin.post("/api/conta/totp/confirmar", json={"codigo": cod}, headers=APP).json()
+    assert r["usuario"]["totp_ativo"] and len(r["codigos_recuperacao"]) == 10
+    assert "totp_trocado" in [x["evento"] for x in auditoria.listar(20)]
+
+
+def test_zerar_segundo_fator_pelo_admin_e_pela_linha_de_comando(cli_admin):
+    from analisegrafica.__main__ import main
+    cliente = _cli_sem_fator("cliente", "cliente@example.com")
+    _ativar(cliente)
+    uid = cliente.get("/api/auth/eu").json()["usuario"]["id"]
+    eu = cli_admin.get("/api/auth/eu").json()["usuario"]["id"]
+    assert cli_admin.post(f"/api/admin/usuarios/{eu}/segundo-fator/zerar", headers=APP).status_code == 403
+    assert cliente.post(f"/api/admin/usuarios/{uid}/segundo-fator/zerar", headers=APP).status_code == 403
+    assert cli_admin.post(f"/api/admin/usuarios/{uid}/segundo-fator/zerar", headers=APP).json() == {"havia": True}
+    assert cliente.get("/api/auth/eu").status_code == 401, "as sessões da conta caem"
+    assert main(["zerar-segundo-fator", "admin@example.com"]) == 0                 # o único admin perdeu tudo
+    admin = logar(novo_cli(), "admin@example.com")                                 # entra só com a senha…
+    assert admin.get("/api/auth/eu").json()["usuario"]["precisa_2fa"] is True       # …e cai na pendência
+    assert main(["zerar-segundo-fator", "ninguem@example.com"]) == 1
+    assert "totp_zerado" in [x["evento"] for x in auditoria.listar(50)]
+
+
+def test_guia_de_primeiro_acesso_por_conta(cli_cliente):
+    assert cli_cliente.get("/api/auth/eu").json()["usuario"]["guia_visto"] is False
+    assert cli_cliente.post("/api/conta/guia", headers=APP).json()["usuario"]["guia_visto"] is True
+    outro = logar(novo_cli(), "cliente@example.com")                                # outro navegador, mesma conta
+    assert outro.get("/api/auth/eu").json()["usuario"]["guia_visto"] is True
+
+
+def test_codigos_de_recuperacao_so_como_hmac_no_banco():
+    cli = _cli_sem_fator("cliente", "cliente@example.com")
+    codigos = _ativar(cli)[2]["codigos_recuperacao"]
+    cru = banco.CAMINHO.read_bytes() + b"".join(p.read_bytes() for p in banco.CAMINHO.parent.glob("acesso.db-*"))
+    for c in codigos:
+        assert c.encode() not in cru and c.replace("-", "").encode() not in cru
 
 
 # ------------------------------------------------------------------ outras proteções

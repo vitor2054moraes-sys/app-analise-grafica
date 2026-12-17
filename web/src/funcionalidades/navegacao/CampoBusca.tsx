@@ -45,7 +45,7 @@ export function CampoBusca({ tipo, limparTipo, escolher, rotuloBotao = tt("Abrir
   };
   const mostrar = aberta && texto.trim().length > 0;
   return (
-    <form className="busca" onSubmit={enviar} role="search">
+    <form className="busca" data-guia="busca" onSubmit={enviar} role="search">
       {tipo && (
         <span className="filtro-tipo" title={t("A busca mostra só ativos deste tipo")}>
           {nomeTipo}

@@ -137,6 +137,9 @@ def criar_app(aquecer: bool = True) -> FastAPI:
         if (u["trocar_senha"] or not u["aviso_ok"]) and not politica.liberado_com_pendencia(caminho):
             return JSONResponse({"erro": "troque a senha provisória e leia o aviso de privacidade primeiro",
                                  "codigo": "pendencia"}, status_code=403)
+        if u["precisa_2fa"] and not politica.liberado_com_pendencia(caminho):
+            return JSONResponse({"erro": "ative o segundo fator primeiro: ele é obrigatório para o administrador",
+                                 "codigo": "pendencia_2fa"}, status_code=403)
         if classe == "admin" and u["papel"] != "admin":
             await run_in_threadpool(auditoria.registrar, "acesso_negado", u["id"], None,
                                     request.client.host if request.client else "", f"{metodo} {caminho}"[:200])

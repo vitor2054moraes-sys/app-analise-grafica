@@ -43,7 +43,7 @@ def _usuario(request: Request) -> dict:
 class PedidoLogin(BaseModel):
     email: str = Field(max_length=254)
     senha: str = Field(max_length=256)
-    codigo: str = Field("", max_length=12)
+    codigo: str = Field("", max_length=40)   # 6 dígitos ou um código de recuperação (29 com hífens)
 
 
 class PedidoPrimeiroAcesso(BaseModel):
@@ -218,14 +218,41 @@ async def excluir(pedido: PedidoSoSenha, request: Request, response: Response):
     return {"ok": True}
 
 
-@conta.post("/totp/iniciar", summary="Segundo fator: gera a chave para o aplicativo autenticador")
-async def totp_iniciar(request: Request):
-    return await run_in_threadpool(contas.totp_iniciar, _usuario(request)["id"])
+class PedidoSenhaOpcional(BaseModel):
+    senha: str = Field("", max_length=256)
 
 
-@conta.post("/totp/confirmar", summary="Segundo fator: confirma com o primeiro código")
+class PedidoNovosCodigos(BaseModel):
+    senha: str = Field(max_length=256)
+    codigo: str = Field(max_length=12)
+
+
+@conta.post("/totp/iniciar", summary="Segundo fator: gera a chave para o aplicativo autenticador (trocar de celular pede a senha)")
+async def totp_iniciar(request: Request, pedido: PedidoSenhaOpcional | None = None):
+    return await run_in_threadpool(contas.totp_iniciar, _usuario(request)["id"], pedido.senha if pedido else "",
+                                   ip(request))
+
+
+@conta.post("/totp/confirmar", summary="Segundo fator: confirma com o primeiro código (devolve os códigos de recuperação UMA vez)")
 async def totp_confirmar(pedido: PedidoCodigo, request: Request):
-    return {"usuario": await run_in_threadpool(contas.totp_confirmar, _usuario(request)["id"], pedido.codigo, ip(request))}
+    u, codigos = await run_in_threadpool(contas.totp_confirmar, _usuario(request)["id"], pedido.codigo, ip(request))
+    return {"usuario": u, "codigos_recuperacao": codigos}
+
+
+@conta.get("/segundo-fator", summary="Segundo fator: ativo, obrigatório e quantos códigos de recuperação restam")
+async def segundo_fator(request: Request):
+    return await run_in_threadpool(contas.situacao_segundo_fator, _usuario(request)["id"])
+
+
+@conta.post("/segundo-fator/codigos", summary="Gera novos códigos de recuperação (pede a senha e um código do aplicativo)")
+async def novos_codigos(pedido: PedidoNovosCodigos, request: Request):
+    return {"codigos_recuperacao": await run_in_threadpool(contas.novos_codigos_recuperacao, _usuario(request)["id"],
+                                                           pedido.senha, pedido.codigo, ip(request))}
+
+
+@conta.post("/guia", summary="Guia de primeiro acesso visto (não abre mais sozinho nesta conta)")
+async def guia_visto(request: Request):
+    return {"usuario": await run_in_threadpool(contas.marcar_guia_visto, _usuario(request)["id"])}
 
 
 @conta.post("/totp/desativar", summary="Segundo fator: desativa (pede a senha)")
@@ -265,6 +292,12 @@ async def alterar_usuario(uid: str, pedido: PedidoAlterarUsuario, request: Reque
 @admin.post("/usuarios/{uid}/senha", summary="Redefinir senha (provisória, troca obrigatória)")
 async def redefinir_senha(uid: str, request: Request):
     return await run_in_threadpool(contas.redefinir_senha, _usuario(request)["id"], uid, ip(request))
+
+
+@admin.post("/usuarios/{uid}/segundo-fator/zerar", summary="Zerar o segundo fator (depois de conferir a identidade fora do app)")
+async def zerar_segundo_fator(uid: str, request: Request):
+    return {"havia": await run_in_threadpool(contas.zerar_segundo_fator, uid, admin_id=_usuario(request)["id"],
+                                             ip=ip(request))}
 
 
 @admin.delete("/usuarios/{uid}/sessoes", summary="Encerrar todas as sessões da conta")

@@ -827,6 +827,26 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 - **Resultado com dados reais (08/12/2026):** NVDA, MSFT e BTC sozinhos e os três juntos — NENHUMA célula com vantagem
   (q ≥ 0,33). A tela diz "sem vantagem" e mostra os números e os casos.
 
+### ADR-42 — Códigos de recuperação e segundo fator obrigatório para o admin (16/12/2026)
+- **Pedido:** "Ponho códigos de recuperação no app, e o segundo fator obrigatório para o admin de lá? … sim para as duas"
+  (16/12/2026). Até a sessão 39 o 2º fator era opcional para todos e sem códigos: quem perdia o celular dependia de outro
+  admin (ou de mexer no banco).
+- **Códigos (`acesso/recuperacao.py`):** 10 por conta, 120 bits cada (base32 minúscula, 6 grupos de 4), gerados ao ativar
+  o aplicativo. No banco (tabela `codigos_recuperacao`) só o HMAC-SHA256 de `id:código` com chave própria cifrada pelo DPAPI
+  (`chave-recuperacao.dpapi`, junto com o banco e nas cópias de segurança). Uso único pelo `UPDATE … WHERE usado_em IS
+  NULL` (só um pedido concorrente passa — o teste dispara 8 ao mesmo tempo). A tela mostra os códigos UMA vez.
+- **Login:** o campo do código aceita o do aplicativo OU um de recuperação (`parece_codigo`); erro conta no mesmo limite
+  de tentativas; auditoria `codigo_recuperacao_usado` com quantos restam, e a tela avisa quantos restam.
+- **Obrigatório para o admin:** admin sem 2º fator vira PENDÊNCIA (como a senha provisória): a sessão só alcança
+  `PENDENCIA_LIBERA` (inclui `totp/iniciar`, `totp/confirmar`, `segundo-fator`); o resto responde 403 `pendencia_2fa`.
+  O admin não desativa (só troca de celular, que pede a senha). Cliente continua opcional.
+- **Saídas:** gerar códigos novos (senha + código; os antigos deixam de valer); o admin zera o 2º fator de OUTRA conta
+  (`POST /api/admin/usuarios/{id}/segundo-fator/zerar`, derruba as sessões); o único admin sem celular nem códigos usa a
+  linha de comando no próprio computador: `python -m analisegrafica zerar-segundo-fator EMAIL` (entra só com a senha e cai no
+  cadastro de novo).
+- **Guia por conta (mesmo pedido):** a marca "já viu o guia" saiu do navegador e foi para a conta (`usuarios.guia_visto_em`,
+  `POST /api/conta/guia`).
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -874,3 +894,4 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | a lista "Brasil (B3)" do topo | `analisegrafica/dados/catalogo.B3` (+ `REVISADO_B3`); subtipo em `catalogo.subtipo_b3` |
 | a lista "Moedas" do topo | `analisegrafica/dados/catalogo.MOEDAS` (+ `REVISADO_MOEDAS`); símbolos e casas em `ativos.SIMBOLOS`/`casas_preco` e, na tela, `util/formato.ts` (os dois iguais) |
 | o que muda quando o ativo é da B3 (fuso, fechamento, referência, moeda) | `analisegrafica/ativos.Ativo` (`eh_b3`, `fuso`, `fechamento`, `moeda`, `benchmark`); na tela, `moedaDe`/`precoEm` em `web/src/util/formato.ts` |
+| o segundo fator e os códigos de recuperação (quantos, formato, quem é obrigado) | `analisegrafica/acesso/recuperacao.py` (`QUANTOS`, `novo_codigo`) e `contas.precisa_2fa`; tela `web/src/funcionalidades/acesso/SegundoFator.tsx` |

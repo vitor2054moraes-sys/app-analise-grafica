@@ -15,7 +15,7 @@ def test_pasta_local_fica_fora_do_projeto_sincronizado():
 def test_migra_banco_da_pasta_antiga_com_conferencia(tmp_path, monkeypatch):
     antiga = tmp_path / "projeto" / "dados_app"
     monkeypatch.setattr(banco, "CAMINHO", antiga / "acesso.db")
-    uid = criar_conta()
+    uid = criar_conta(fator=False)
     contas.login("admin@example.com", SENHA)
     (antiga / "primeiro-acesso.txt").write_text("codigo", encoding="utf-8")
     nova = tmp_path / "local" / "acesso.db"
@@ -34,9 +34,9 @@ def test_migra_banco_da_pasta_antiga_com_conferencia(tmp_path, monkeypatch):
 def test_migracao_nao_sobrescreve_banco_local(tmp_path, monkeypatch):
     antiga = tmp_path / "antiga"
     monkeypatch.setattr(banco, "CAMINHO", antiga / "acesso.db")
-    criar_conta(email="velho@example.com")
+    criar_conta(email="velho@example.com", fator=False)
     monkeypatch.setattr(banco, "CAMINHO", tmp_path / "local" / "acesso.db")
-    criar_conta(email="novo@example.com")
+    criar_conta(email="novo@example.com", fator=False)
     assert banco.migrar_da_pasta_antiga(antiga) == {"conflito": True}
     assert (antiga / "acesso.db").exists()                       # o antigo fica intacto para decisão humana
 
@@ -61,7 +61,7 @@ def _linhas():
 def test_chave_da_auditoria_fica_fora_do_banco_e_cifrada():
     from analisegrafica.acesso import auditoria, cofre
 
-    criar_conta()
+    criar_conta(fator=False)
     contas.login("admin@example.com", SENHA)
     arq = auditoria.arquivo_chave()
     assert arq.exists() and arq.parent == banco.CAMINHO.parent
@@ -74,7 +74,7 @@ def test_quem_so_tem_o_banco_nao_consegue_refazer_a_cadeia():
     """Atacante altera um evento e recalcula a cadeia inteira SEM a chave (como dava antes): é pego."""
     from analisegrafica.acesso import auditoria
 
-    criar_conta()
+    criar_conta(fator=False)
     for _ in range(3):
         contas.login("admin@example.com", SENHA)
     linhas = _linhas()
@@ -93,7 +93,7 @@ def test_quem_so_tem_o_banco_nao_consegue_refazer_a_cadeia():
 def test_cadeia_antiga_integra_e_reassinada_e_a_quebrada_nao():
     from analisegrafica.acesso import auditoria
 
-    criar_conta()
+    criar_conta(fator=False)
     contas.login("admin@example.com", SENHA)
 
     def para_legado(adulterar: bool):
@@ -118,7 +118,7 @@ def test_cadeia_antiga_integra_e_reassinada_e_a_quebrada_nao():
 def test_backup_e_restauracao_ida_e_volta():
     from analisegrafica.acesso import auditoria
 
-    uid = criar_conta()
+    uid = criar_conta(fator=False)
     contas.login("admin@example.com", SENHA)
     r = contas.backup_se_preciso(0, uid)
     assert r["feito"] and r["integra"] and r["linhas"]["usuarios"] == 1
@@ -135,7 +135,7 @@ def test_backup_e_restauracao_ida_e_volta():
 
 
 def test_backup_guarda_so_as_mais_recentes(monkeypatch):
-    criar_conta()
+    criar_conta(fator=False)
     monkeypatch.setattr(banco, "MANTER_BACKUPS", 3)
     for _ in range(5):
         banco.fazer_backup()
@@ -203,7 +203,7 @@ def test_segredo_do_segundo_fator_fica_cifrado_e_o_antigo_e_migrado():
 
     from analisegrafica.acesso import cofre, totp
 
-    uid = criar_conta()
+    uid = criar_conta(fator=False)
     seg = contas.totp_iniciar(uid)["segredo"]
     contas.totp_confirmar(uid, totp.codigo(seg, int(time.time() // 30)))
     with sqlite3.connect(banco.CAMINHO) as c:

@@ -6,6 +6,7 @@ import type { Usuario } from "../../api/tipos";
 import { Painel } from "../../componentes/base";
 import { PainelEmailAlertas } from "../alertas/EmailAlertas";
 import { AvisoPrivacidade } from "./Entrada";
+import { SegundoFatorConta } from "./SegundoFator";
 
 const dataHora = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
@@ -32,53 +33,6 @@ function Senha() {
         {trocarSenha.error && <span className="erro" role="alert">{(trocarSenha.error as Error).message}</span>}
       </div>
     </form>
-  );
-}
-
-function SegundoFator({ u }: { u: Usuario }) {
-  const { totpIniciar, totpConfirmar, totpDesativar } = useAcesso();
-  const [codigo, setCodigo] = useState("");
-  const [senha, setSenha] = useState("");
-  if (u.totp_ativo) {
-    return (
-      <form className="linha-campos" onSubmit={(e) => { e.preventDefault(); totpDesativar.mutate(senha, { onSuccess: () => setSenha("") }); }}>
-        <span className="selo-status" style={{ ["--cor" as string]: "var(--bom)" }}><span aria-hidden>✓</span> ativo</span>
-        <label className="campo">Senha para desativar<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required /></label>
-        <button className="botao" type="submit" disabled={totpDesativar.isPending}>Desativar</button>
-        {totpDesativar.error && <span className="erro" role="alert">{(totpDesativar.error as Error).message}</span>}
-      </form>
-    );
-  }
-  const s = totpIniciar.data;
-  return (
-    <div>
-      <p className="pequeno secundario" style={{ marginTop: 0 }}>
-        Além da senha, pede um código de 6 dígitos do celular (Google Authenticator, Microsoft Authenticator, Authy…).
-        {u.papel === "admin" && <b> Recomendado para o administrador (ISO 27002 8.5: acesso privilegiado).</b>}
-      </p>
-      {!s ? (
-        <button className="botao primario" onClick={() => totpIniciar.mutate()} disabled={totpIniciar.isPending}>
-          Gerar o QR code e configurar o segundo fator</button>
-      ) : (
-        <form className="form-agenda" onSubmit={(e) => { e.preventDefault(); totpConfirmar.mutate(codigo); }}>
-          <ol className="passos">
-            <li>No aplicativo autenticador do celular, toque em <b>adicionar conta</b> e em <b>ler QR code</b>, e aponte a câmera:
-              <img className="qr-totp" src={s.qr} alt="QR code para configurar o aplicativo autenticador (Análise Gráfica)" width={220} height={220} /></li>
-            <li>Sem câmera? Escolha <b>inserir chave de configuração</b>: conta <code>Analise Grafica</code>, chave (baseada no tempo)<br />
-              <code className="chave-totp">{s.segredo.replace(/(.{4})/g, "$1 ").trim()}</code>
-              <br /><span className="pequeno secundario">Anote esta chave em papel e guarde: o app não tem códigos de recuperação
-              — com ela você recoloca a conta num celular novo.</span></li>
-            <li>Digite abaixo o código de 6 dígitos que aparecer no aplicativo e clique em <b>Ativar</b>.</li>
-          </ol>
-          <div className="linha-campos">
-            <label className="campo">Código<input value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                                                   inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" /></label>
-            <button className="botao primario" type="submit" disabled={totpConfirmar.isPending}>Ativar</button>
-          </div>
-          {totpConfirmar.error && <span className="erro" role="alert">{(totpConfirmar.error as Error).message}</span>}
-        </form>
-      )}
-    </div>
   );
 }
 
@@ -161,7 +115,7 @@ export function MinhaConta({ u }: { u: Usuario }) {
         </Painel>
       </div>
       <div className="col-6"><Painel titulo="Senha"><Senha /></Painel></div>
-      <div className="col-6"><Painel titulo="Segundo fator (código no celular)"><SegundoFator u={u} /></Painel></div>
+      <div className="col-6"><Painel titulo="Segundo fator (código no celular)"><SegundoFatorConta u={u} /></Painel></div>
       <div className="col-12"><PainelEmailAlertas email={u.email} /></div>
       <div className="col-12">
         <Painel titulo="Meus dados (LGPD)" subtitulo="Seus direitos como titular: ver, baixar, corrigir e excluir os dados da sua conta">

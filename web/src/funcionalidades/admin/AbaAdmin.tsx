@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useAdmin, useAuditoria, useBackups, useUsuarios, useVarredura } from "../../api/cliente";
 import type { AchadoVarredura, Papel, Usuario } from "../../api/tipos";
 import { Chips, Estado, Painel } from "../../componentes/base";
+import { useIdioma } from "../../util/idioma";
 
 type Parte = "usuarios" | "auditoria" | "backups" | "codigo";
 const NOME: Record<Parte, string> = {
@@ -31,6 +32,7 @@ function SenhaProvisoria({ email, senha, fechar }: { email: string; senha: strin
 function Usuarios({ eu }: { eu: Usuario }) {
   const q = useUsuarios();
   const a = useAdmin();
+  const { t } = useIdioma();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [papel, setPapel] = useState<Papel>("cliente");
@@ -41,7 +43,7 @@ function Usuarios({ eu }: { eu: Usuario }) {
       onSuccess: (r) => { setProvisoria({ email: r.usuario.email, senha: r.senha_provisoria }); setNome(""); setEmail(""); },
     });
   };
-  const erro = a.criar.error ?? a.alterar.error ?? a.redefinir.error ?? a.excluir.error ?? a.encerrar.error;
+  const erro = a.criar.error ?? a.alterar.error ?? a.redefinir.error ?? a.excluir.error ?? a.encerrar.error ?? a.zerarFator.error;
   return (
     <>
       <Painel titulo="Nova conta" subtitulo="Provisionamento formal: o administrador cria; a pessoa recebe uma senha provisória e a troca no primeiro acesso">
@@ -88,6 +90,12 @@ function Usuarios({ eu }: { eu: Usuario }) {
                                     onClick={() => window.confirm(`Gerar senha provisória para ${u.nome}? A senha atual deixa de valer.`)
                                       && a.redefinir.mutate(u.id, { onSuccess: (r) => setProvisoria({ email: r.usuario.email, senha: r.senha_provisoria }) })}>
                               redefinir senha</button>
+                            {u.totp_ativo && (
+                              <button className="botao fantasma pequeno" disabled={souEu}
+                                      title={souEu ? t("O próprio segundo fator se troca em Conta e detalhes; sem acesso nenhum, use a linha de comando (zerar-segundo-fator).") : undefined}
+                                      onClick={() => window.confirm(t("Zerar o segundo fator de {nome}? O aplicativo e os códigos de recuperação deixam de valer e as sessões caem. Confira a identidade da pessoa antes.", { nome: u.nome }))
+                                        && a.zerarFator.mutate(u.id)}>{t("zerar 2º fator")}</button>
+                            )}
                             <button className="botao fantasma pequeno" disabled={!u.sessoes} onClick={() => a.encerrar.mutate(u.id)}>encerrar sessões</button>
                             <button className="botao fantasma pequeno texto-perigo" disabled={souEu}
                                     onClick={() => window.confirm(`Excluir a conta de ${u.nome}? Não dá para desfazer.`) && a.excluir.mutate(u.id)}>excluir</button>

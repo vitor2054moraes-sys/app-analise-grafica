@@ -74,6 +74,7 @@ const ICONES: Record<string, ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   uso: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   alertas: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.8h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+  guia: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.7M12 17h.01" /></>,
 };
 
 export function Icone({ nome }: { nome: keyof typeof ICONES | string }) {
@@ -96,11 +97,11 @@ function ItemLateral({ icone, nome, extra, dica, atual, onClick }: {
   );
 }
 
-export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tema, setTema, sair, aberta, fechar }: {
+export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tema, setTema, sair, aberta, fechar, abrirGuia }: {
   usuario: Usuario; area: Area | null; pagina: Pagina; ativo: string;
   irArea: (a: Area) => void; irPara: (p: PaginaSistema) => void;
   tema: string; setTema: (t: string) => void; sair: () => void;
-  aberta: boolean; fechar: () => void;
+  aberta: boolean; fechar: () => void; abrirGuia: () => void;
 }) {
   const admin = usuario.papel === "admin";
   const { t, idioma, setIdioma } = useIdioma();
@@ -131,7 +132,7 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
 
         <nav aria-label={t("Áreas")}>
           <span className="rotulo-grupo" id="grupo-analise">{t("Análise")}</span>
-          <ul aria-labelledby="grupo-analise">
+          <ul aria-labelledby="grupo-analise" data-guia="areas">
             <ItemLateral icone="ativo" nome={tt("Ativo")} extra={ativo} atual={area === "ativo"} onClick={area_("ativo")}
                          dica={t("Análise de um ativo (agora: {ativo}) — visão geral, gráfico, RSI, liquidez e setups", { ativo })} />
             <ItemLateral icone="mercado" nome={tt("Mercado")} atual={area === "mercado"} onClick={area_("mercado")}
@@ -145,7 +146,7 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
           {admin && (
             <>
               <span className="rotulo-grupo" id="grupo-admin">{t("Administração")}</span>
-              <ul aria-labelledby="grupo-admin">
+              <ul aria-labelledby="grupo-admin" data-guia="admin">
                 {(["agenda", "bilhetes", "admin"] as const).map((id) => (
                   <ItemLateral key={id} icone={id} nome={sistema(id).nome} dica={sistema(id).dica} atual={pagina === id} onClick={pag(id)} />
                 ))}
@@ -155,11 +156,12 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
         </nav>
 
         <div className="rodape-lateral">
-          <ul>
+          <ul data-guia="sistema">
             <ItemLateral icone="uso" nome={tt("Tempo de uso")} dica={sistema("uso").dica} atual={pagina === "uso"} onClick={pag("uso")} />
             <ItemLateral icone="seguranca" nome={tt("Configurações")} dica={`${t(sistema("seguranca").nome)}: ${t(sistema("seguranca").dica)}`}
                          atual={pagina === "seguranca"} onClick={pag("seguranca")} />
           </ul>
+          <div className="aparencia-lateral" data-guia="aparencia">
           <div className="tema-lateral" role="group" aria-label={t("Tema")}>
             {[["auto", tt("Auto")], ["dark", tt("Escuro")], ["light", tt("Claro")]].map(([id, nome]) => (
               <button key={id} type="button" className="chip" aria-pressed={tema === id} onClick={() => setTema(id)}
@@ -173,7 +175,11 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
                       title={t(nome)} lang={id === "en" ? "en" : "pt-BR"}>{sigla}</button>
             ))}
           </div>
-          <button type="button" className="conta-lateral" aria-current={pagina === "conta" ? "page" : undefined}
+          </div>
+          {/* sessão 39 (pedido do usuário): o guia de primeiro acesso reabre aqui */}
+          <button type="button" className="item-lateral" data-guia="guia" onClick={abrirGuia}
+                  title={t("O que é cada parte da tela e como funciona")}><Icone nome="guia" /><span className="nome">{t("Guia rápido")}</span></button>
+          <button type="button" className="conta-lateral" data-guia="conta" aria-current={pagina === "conta" ? "page" : undefined}
                   onClick={pag("conta")} title={t(sistema("conta").dica)}>
             <span className="avatar" aria-hidden>{usuario.nome.slice(0, 1).toUpperCase()}</span>
             <span className="ident">
@@ -181,7 +187,7 @@ export function BarraLateral({ usuario, area, pagina, ativo, irArea, irPara, tem
               <small>{t("Conta e detalhes")}</small>
             </span>
           </button>
-          <button type="button" className="item-lateral sair" onClick={sair}><Icone nome="sair" /><span className="nome">{t("Sair")}</span></button>
+          <button type="button" className="item-lateral sair" data-guia="sair" onClick={sair}><Icone nome="sair" /><span className="nome">{t("Sair")}</span></button>
         </div>
       </aside>
     </>

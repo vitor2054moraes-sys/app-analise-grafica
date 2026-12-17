@@ -5,6 +5,11 @@ import { marked } from "marked";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ErroApiDetalhado, useAcesso, usePrivacidade } from "../../api/cliente";
 import type { Usuario } from "../../api/tipos";
+import { useIdioma } from "../../util/idioma";
+import { SegundoFatorObrigatorio } from "./SegundoFator";
+
+/** Sessão 40: quem entrou com um código de recuperação vê, já dentro do app, quantos restam (só nesta aba). */
+export const CHAVE_RECUPERACAO = "analisegrafica-recuperacao-restantes";
 
 export function Logo({ tamanho = 28 }: { tamanho?: number }) {
   return (
@@ -90,6 +95,7 @@ function PrimeiroAcesso() {
 }
 
 function Login() {
+  const { t } = useIdioma();
   const { entrar } = useAcesso();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -99,7 +105,11 @@ function Login() {
   const pedeCodigo = precisaTotp || codigo.length > 0;
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    entrar.mutate({ email, senha, codigo });
+    entrar.mutate({ email, senha, codigo }, {
+      onSuccess: (r) => {
+        if (r.usuario.recuperacao_restantes !== undefined) sessionStorage.setItem(CHAVE_RECUPERACAO, String(r.usuario.recuperacao_restantes));
+      },
+    });
   };
   return (
     <Cartao titulo="Entrar" subtitulo="Acesso restrito. Contas de clientes são criadas pelo administrador.">
@@ -107,14 +117,16 @@ function Login() {
         <label className="campo">E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus maxLength={254} /></label>
         <label className="campo">Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required maxLength={256} /></label>
         {pedeCodigo && (
-          <label className="campo">Código do aplicativo autenticador
-            <input value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric"
-                   autoComplete="one-time-code" autoFocus pattern="\d{6}" placeholder="6 dígitos" />
+          <label className="campo">{t("Código do aplicativo autenticador ou código de recuperação")}
+            <input value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/[^0-9A-Za-z -]/g, "").slice(0, 40))}
+                   autoComplete="one-time-code" autoFocus autoCapitalize="none" spellCheck={false} maxLength={40}
+                   placeholder={t("6 dígitos (ou um código de recuperação)")} />
+            <small>{t("Perdeu o celular? Use um dos códigos de recuperação que você guardou.")}</small>
           </label>
         )}
         <button className="botao primario" type="submit" disabled={entrar.isPending}>{entrar.isPending ? "Entrando…" : "Entrar"}</button>
         {erro && !(precisaTotp && !codigo) && <div className="erro" role="alert">{erro.message}</div>}
-        {precisaTotp && !codigo && <div className="aviso-linha" role="status">Digite o código de 6 dígitos do seu aplicativo autenticador.</div>}
+        {precisaTotp && !codigo && <div className="aviso-linha" role="status">{t("Digite o código de 6 dígitos do seu aplicativo autenticador (ou um código de recuperação).")}</div>}
         <p className="pequeno apagado">Esqueceu a senha? Peça ao administrador para redefinir (você recebe uma senha provisória).
           Após 5 tentativas erradas a conta fica bloqueada por 15 minutos.</p>
         <AvisoPrivacidade />
@@ -129,6 +141,7 @@ export function Entrada({ primeiroAcesso }: { primeiroAcesso: boolean }) {
 
 /** Senha provisória (troca obrigatória) e ciência do aviso de privacidade antes de usar o app. */
 export function Pendencias({ usuario }: { usuario: Usuario }) {
+  const { t } = useIdioma();
   const { trocarSenha, aceitarAviso, sair } = useAcesso();
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
@@ -148,6 +161,14 @@ export function Pendencias({ usuario }: { usuario: Usuario }) {
           {trocarSenha.error && <div className="erro" role="alert">{(trocarSenha.error as Error).message}</div>}
           <button type="button" className="botao fantasma" onClick={() => sair.mutate()}>Sair</button>
         </form>
+      </Cartao>
+    );
+  }
+  if (usuario.aviso_ok && usuario.precisa_2fa) {
+    return (
+      <Cartao titulo={t("Configure o segundo fator")} subtitulo={t("Obrigatório para o administrador.")}>
+        <SegundoFatorObrigatorio />
+        <button type="button" className="botao fantasma" style={{ marginTop: 12 }} onClick={() => sair.mutate()}>{t("Sair")}</button>
       </Cartao>
     );
   }

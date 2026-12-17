@@ -10,6 +10,8 @@ que nenhuma ficou aberta por engano.
 | Visão geral, Gráfico, Setups, Radar, Valor de mercado | ✓ | ✓ |
 | Verificar um site                      |    ✓    |   ✓   |
 | Minha conta (senha, 2º fator, LGPD)    |    ✓    |   ✓   |
+
+Admin sem segundo fator: a sessão só serve para cadastrá-lo (pendência, como a senha provisória).
 | Bilhetes (cartas do projeto)           |    —    |   ✓   |
 | Agenda da análise gráfica              |    —    |   ✓   |
 | Auditoria das fontes, configuração .env|    —    |   ✓   |
@@ -26,8 +28,10 @@ PUBLICAS = {
     ("GET", "/api/privacidade"),
 }
 
-# com senha provisória ou sem ciência do aviso de privacidade, só isto (ISO 27002 5.17)
-PENDENCIA_LIBERA = ("/api/auth/", "/api/conta/senha", "/api/conta/aviso", "/api/conta/dados", "/api/privacidade")
+# com senha provisória, sem ciência do aviso de privacidade ou admin sem segundo fator (sessão 40), só isto
+# (ISO 27002 5.17 e 8.5): o que resolve a pendência, sair e os dados do titular
+PENDENCIA_LIBERA = ("/api/auth/", "/api/conta/senha", "/api/conta/aviso", "/api/conta/dados", "/api/privacidade",
+                    "/api/conta/totp/iniciar", "/api/conta/totp/confirmar", "/api/conta/segundo-fator")
 
 ADMIN = ("/api/admin", "/api/bilhetes", "/api/agenda", "/api/config", "/api/seguranca/fontes",
          "/api/seguranca/auditar", "/docs", "/redoc", "/openapi.json")

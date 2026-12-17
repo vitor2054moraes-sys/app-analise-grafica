@@ -5,7 +5,8 @@ ISO/IEC 27001:2022 (Anexo A) e 27002 — o que este módulo implementa:
 - 5.16 gestão de identidade: id aleatório por conta, e-mail único, contas desativáveis;
 - 5.17 informação de autenticação: senha provisória com troca obrigatória, política de senha,
   hash scrypt, nunca registrada em log;
-- 8.2 acesso privilegiado: papel admin separado, sessão mais curta, 2º fator (TOTP) disponível,
+- 8.2 acesso privilegiado: papel admin separado, sessão mais curta, 2º fator (TOTP) OBRIGATÓRIO para o admin
+  (sessão 40: sem ele a sessão só serve para cadastrá-lo) e disponível para o cliente, com códigos de recuperação,
   nunca fica sem administrador (o último admin não pode ser rebaixado/desativado/excluído);
 - 8.5 autenticação segura: mensagem genérica de erro, tempo igual com ou sem conta, bloqueio
   progressivo após 5 erros, limite por endereço, sessão com expiração por inatividade e absoluta;
@@ -25,7 +26,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import alertas, auditoria, banco, cofre, qrcode, senhas, totp, uso
+from . import alertas, auditoria, banco, cofre, qrcode, recuperacao, senhas, totp, uso
 
 PAPEIS = ("admin", "cliente")
 OCIOSIDADE = {"admin": 15 * 60, "cliente": 30 * 60}   # segundos sem uso até a sessão cair
@@ -105,7 +106,14 @@ def publico(u) -> dict:
     return {"id": u["id"], "nome": u["nome"], "email": u["email"], "papel": u["papel"], "ativo": bool(u["ativo"]),
             "trocar_senha": bool(u["trocar_senha"]), "aviso_ok": u["aviso_versao"] == AVISO_VERSAO,
             "totp_ativo": bool(u["totp_segredo"]), "criado_em": u["criado_em"], "ultimo_login": u["ultimo_login"],
-            "bloqueado": bool(u["bloqueado_ate"] and u["bloqueado_ate"] > _agora())}
+            "bloqueado": bool(u["bloqueado_ate"] and u["bloqueado_ate"] > _agora()),
+            # sessão 40: admin sem segundo fator = pendência (a sessão só serve para cadastrá-lo); guia por conta
+            "precisa_2fa": precisa_2fa(u), "guia_visto": bool(u["guia_visto_em"])}
+
+
+def precisa_2fa(u) -> bool:
+    """O segundo fator é OBRIGATÓRIO para o administrador (ISO 27002 8.5; pedido do usuário, sessão 40)."""
+    return u["papel"] == "admin" and not u["totp_segredo"]
 
 
 def _usuario(con, *, id_: str | None = None, email: str | None = None):
@@ -254,24 +262,38 @@ def login(email: str, senha: str, codigo_totp: str = "", ip: str = "") -> tuple[
     if not senhas.verificar(senha or "", u["senha_hash"]):
         _falhou(u["id"], ip)
         raise NaoAutenticado(GENERICA)
-    passo = None
-    if u["totp_segredo"]:
-        if not (codigo_totp or "").strip():
-            raise NaoAutenticado("informe o código do aplicativo autenticador", precisa_totp=True)
-        passo = totp.verificar(cofre.abrir_texto(u["totp_segredo"]), codigo_totp, u["totp_ultimo_passo"])
-        if passo is None:
-            _falhou(u["id"], ip)
-            raise NaoAutenticado("código do autenticador incorreto ou já usado", precisa_totp=True)
-    if not u["ativo"]:
+    if not u["ativo"]:   # antes do 2º fator: um código de recuperação não se gasta numa conta desativada
         auditoria.registrar("login_conta_inativa", u["id"], ip=ip)
         raise NaoAutenticado(GENERICA)
+    passo, restantes = None, None
+    if u["totp_segredo"]:
+        codigo = (codigo_totp or "").strip()
+        if not codigo:
+            raise NaoAutenticado("informe o código do aplicativo autenticador (ou um código de recuperação)",
+                                 precisa_totp=True)
+        if recuperacao.parece_codigo(codigo):
+            with banco.transacao() as c:   # uso único: UPDATE condicionado, só um pedido passa
+                usou = recuperacao.usar(c, u["id"], codigo)
+                restantes = recuperacao.restantes(c, u["id"]) if usou else None
+            if not usou:
+                _falhou(u["id"], ip)
+                raise NaoAutenticado("código de recuperação incorreto ou já usado", precisa_totp=True)
+            auditoria.registrar("codigo_recuperacao_usado", u["id"], ip=ip, detalhe=f"restam {restantes}")
+        else:
+            passo = totp.verificar(cofre.abrir_texto(u["totp_segredo"]), codigo, u["totp_ultimo_passo"])
+            if passo is None:
+                _falhou(u["id"], ip)
+                raise NaoAutenticado("código do autenticador incorreto ou já usado", precisa_totp=True)
     novo_hash = senhas.gerar_hash(senha) if senhas.precisa_rehash(u["senha_hash"]) else u["senha_hash"]
     with banco.transacao() as c:
         c.execute("UPDATE usuarios SET falhas = 0, bloqueado_ate = NULL, ultimo_login = ?, senha_hash = ?, "
                   "totp_ultimo_passo = COALESCE(?, totp_ultimo_passo) WHERE id = ?",
                   (_iso(), novo_hash, passo, u["id"]))
     _zerar_limite_da_conta(ip, email)
-    return _abrir_sessao(u["id"], ip, "login_ok")
+    token, pub = _abrir_sessao(u["id"], ip, "login_ok")
+    if restantes is not None:   # a tela avisa: entrou com código de recuperação, restam N (e oferece gerar novos)
+        pub = pub | {"recuperacao_restantes": restantes}
+    return token, pub
 
 
 def _abrir_sessao(uid: str, ip: str, evento: str) -> tuple[str, dict]:
@@ -421,10 +443,15 @@ def excluir_conta(uid: str, senha: str, ip: str = "") -> None:
 
 
 # ------------------------------------------------------------------ segundo fator
-def totp_iniciar(uid: str) -> dict:
+def totp_iniciar(uid: str, senha: str = "", ip: str = "") -> dict:
+    """Semente nova (pendente até confirmar). Com o fator JÁ ativo (trocar de celular), pede a senha: uma sessão
+    esquecida aberta não troca o segundo fator de ninguém."""
+    with banco.conexao() as c:
+        u = _usuario(c, id_=uid)
+    if u["totp_segredo"]:
+        _conferir_senha_da_sessao(uid, senha, ip, "senha incorreta")
     segredo = totp.novo_segredo()
     with banco.transacao() as c:
-        u = _usuario(c, id_=uid)
         # guardado CIFRADO (DPAPI do Windows); o texto puro só aparece agora, na tela de configuração
         c.execute("UPDATE usuarios SET totp_pendente = ? WHERE id = ?", (cofre.proteger_texto(segredo), uid))
     uri = totp.uri(segredo, u["email"])
@@ -432,7 +459,8 @@ def totp_iniciar(uid: str) -> dict:
     return {"segredo": segredo, "uri": uri, "qr": qrcode.svg_data_uri(uri)}
 
 
-def totp_confirmar(uid: str, codigo: str, ip: str = "") -> dict:
+def totp_confirmar(uid: str, codigo: str, ip: str = "") -> tuple[dict, list[str]]:
+    """Código certo → o fator passa a valer e saem 10 códigos de recuperação NOVOS (em claro só agora)."""
     with banco.transacao() as c:
         u = _usuario(c, id_=uid)
         if not u["totp_pendente"]:
@@ -440,18 +468,75 @@ def totp_confirmar(uid: str, codigo: str, ip: str = "") -> dict:
         passo = totp.verificar(cofre.abrir_texto(u["totp_pendente"]), codigo)
         if passo is None:
             raise ValueError("código inválido — confira a hora do celular e digite o código atual")
+        trocou = bool(u["totp_segredo"])
         c.execute("UPDATE usuarios SET totp_segredo = totp_pendente, totp_pendente = NULL, totp_ultimo_passo = ? "
                   "WHERE id = ?", (passo, uid))
-        auditoria.registrar("totp_ativado", uid, ip=ip, con=c)
-        return publico(_usuario(c, id_=uid))
+        codigos = recuperacao.gerar(c, uid)
+        auditoria.registrar("totp_trocado" if trocou else "totp_ativado", uid, ip=ip, con=c)
+        return publico(_usuario(c, id_=uid)), codigos
 
 
 def totp_desativar(uid: str, senha: str, ip: str = "") -> dict:
+    with banco.conexao() as c:
+        if _usuario(c, id_=uid)["papel"] == "admin":
+            raise Proibido("o segundo fator é obrigatório para o administrador; para mudar de celular, use "
+                           "\"Trocar de celular\"")
     _conferir_senha_da_sessao(uid, senha, ip, "senha incorreta")
     with banco.transacao() as c:
         c.execute("UPDATE usuarios SET totp_segredo = NULL, totp_pendente = NULL, totp_ultimo_passo = NULL WHERE id = ?",
                   (uid,))
+        recuperacao.apagar(c, uid)
         auditoria.registrar("totp_desativado", uid, ip=ip, con=c)
+        return publico(_usuario(c, id_=uid))
+
+
+def situacao_segundo_fator(uid: str) -> dict:
+    with banco.conexao() as c:
+        u = _usuario(c, id_=uid)
+        return {"ativo": bool(u["totp_segredo"]), "obrigatorio": u["papel"] == "admin",
+                "codigos_restantes": recuperacao.restantes(c, uid)}
+
+
+def novos_codigos_recuperacao(uid: str, senha: str, codigo: str, ip: str = "") -> list[str]:
+    """Troca os 10 códigos (os antigos deixam de valer). Pede a senha E um código do aplicativo."""
+    u = _conferir_senha_da_sessao(uid, senha, ip, "senha incorreta")
+    if not u["totp_segredo"]:
+        raise ValueError("ative o segundo fator primeiro")
+    passo = totp.verificar(cofre.abrir_texto(u["totp_segredo"]), codigo, u["totp_ultimo_passo"])
+    if passo is None:
+        _falhou(uid, ip)
+        raise NaoAutenticado("código do autenticador incorreto ou já usado")
+    with banco.transacao() as c:
+        c.execute("UPDATE usuarios SET totp_ultimo_passo = ?, falhas = 0 WHERE id = ?", (passo, uid))
+        codigos = recuperacao.gerar(c, uid)
+        auditoria.registrar("codigos_recuperacao_novos", uid, ip=ip, con=c)
+    return codigos
+
+
+def zerar_segundo_fator(uid: str, *, admin_id: str | None = None, ip: str = "") -> bool:
+    """Apaga o segundo fator e os códigos e derruba as sessões: no próximo login a pessoa cadastra de novo (o admin,
+    obrigatoriamente). Pelo admin (outra conta, depois de conferir a identidade fora do app) ou pela linha de comando
+    deste computador (`python -m analisegrafica zerar-segundo-fator`, quando o único admin perdeu o celular e os códigos)."""
+    if admin_id is not None and admin_id == uid:
+        raise Proibido("o seu próprio segundo fator não se zera por aqui: use um código de recuperação")
+    with banco.transacao() as c:
+        u = _usuario(c, id_=uid)
+        if u is None:
+            raise LookupError("conta não encontrada")
+        havia = bool(u["totp_segredo"])
+        c.execute("UPDATE usuarios SET totp_segredo = NULL, totp_pendente = NULL, totp_ultimo_passo = NULL WHERE id = ?",
+                  (uid,))
+        recuperacao.apagar(c, uid)
+        _encerrar(c, uid)
+        auditoria.registrar("totp_zerado", admin_id, alvo_id=uid, ip=ip,
+                            detalhe="pelo admin" if admin_id else "linha de comando local", con=c)
+    return havia
+
+
+def marcar_guia_visto(uid: str) -> dict:
+    """O guia de primeiro acesso não abre mais sozinho nesta conta, em nenhum navegador (o botão continua)."""
+    with banco.transacao() as c:
+        c.execute("UPDATE usuarios SET guia_visto_em = COALESCE(guia_visto_em, ?) WHERE id = ?", (_iso(), uid))
         return publico(_usuario(c, id_=uid))
 
 

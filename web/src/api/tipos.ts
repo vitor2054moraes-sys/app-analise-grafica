@@ -488,7 +488,11 @@ export interface Usuario {
   id: string; nome: string; email: string; papel: Papel; ativo: boolean; trocar_senha: boolean; aviso_ok: boolean;
   totp_ativo: boolean; criado_em: string; ultimo_login: string | null; bloqueado: boolean; sessoes?: number;
   sessao_expira_em?: string;
+  precisa_2fa: boolean;            // sessão 40: admin sem 2º fator só cadastra (pendência)
+  guia_visto: boolean;             // sessão 40: o guia de primeiro acesso fica marcado na conta
+  recuperacao_restantes?: number;  // só na resposta do login feito com um código de recuperação
 }
+export interface SituacaoSegundoFator { ativo: boolean; obrigatorio: boolean; codigos_restantes: number }
 export interface EstadoAuth { usuario: Usuario | null; primeiro_acesso: boolean }
 export interface LinhaAuditoria {
   id: number; quando: string; evento: string; usuario_id: string | null; alvo_id: string | null; ip: string | null;

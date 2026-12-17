@@ -1,6 +1,7 @@
 """Isola o controle de acesso em TODO teste: banco de contas numa pasta temporária (nunca o
 `dados_app/` real), scrypt barato (o padrão leva ~0,3 s por hash) e limite por endereço zerado."""
 import secrets
+import time
 from datetime import datetime, timezone
 
 import pytest
@@ -40,20 +41,41 @@ def _sem_cotacoes_da_rede(monkeypatch):
     valor_mercado._COT.clear()
 
 
+# semente fixa dos testes (o admin precisa do segundo fator desde a sessão 40)
+SEGREDO_TOTP = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+
+
+def codigo_agora(segredo: str = SEGREDO_TOTP) -> str:
+    from analisegrafica.acesso import totp
+    return totp.codigo(segredo, int(time.time() // 30))
+
+
 def criar_conta(papel: str = "admin", email: str = "admin@example.com", nome: str = "Admin Teste",
-                senha: str = SENHA, pronta: bool = True) -> str:
-    """Direto no banco. `pronta` = sem senha provisória e com ciência do aviso de privacidade."""
+                senha: str = SENHA, pronta: bool = True, fator: bool | None = None) -> str:
+    """Direto no banco. `pronta` = sem senha provisória e com ciência do aviso de privacidade. `fator` = segundo fator
+    ativo com `SEGREDO_TOTP` (padrão: só o admin, que é obrigado a ter)."""
+    from analisegrafica.acesso import cofre
+    fator = (papel == "admin") if fator is None else fator
     uid = secrets.token_hex(8)
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with banco.transacao() as c:
         c.execute("INSERT INTO usuarios (id, email, nome, papel, senha_hash, trocar_senha, aviso_versao, aviso_em, "
-                  "criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  "criado_em, atualizado_em, totp_segredo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (uid, email, nome, papel, senhas.gerar_hash(senha), 0 if pronta else 1,
-                   contas.AVISO_VERSAO if pronta else None, agora if pronta else None, agora, agora))
+                   contas.AVISO_VERSAO if pronta else None, agora if pronta else None, agora, agora,
+                   cofre.proteger_texto(SEGREDO_TOTP) if fator else None))
     return uid
 
 
 def logar(cli, email: str = "admin@example.com", senha: str = SENHA, codigo: str = ""):
+    """Com o segundo fator ativo e sem `codigo`, usa o código de agora da `SEGREDO_TOTP` (e esquece o último passo
+    aceito, para os testes poderem entrar várias vezes no mesmo intervalo de 30 s)."""
+    if not codigo:
+        with banco.transacao() as c:
+            u = c.execute("SELECT id, totp_segredo FROM usuarios WHERE email = ?", (email,)).fetchone()
+            if u is not None and u["totp_segredo"]:
+                c.execute("UPDATE usuarios SET totp_ultimo_passo = NULL WHERE id = ?", (u["id"],))
+                codigo = codigo_agora()
     r = cli.post("/api/auth/login", json={"email": email, "senha": senha, "codigo": codigo}, headers=APP)
     assert r.status_code == 200, r.text
     return cli

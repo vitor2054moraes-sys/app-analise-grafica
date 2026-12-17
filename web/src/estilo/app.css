@@ -288,6 +288,9 @@ table.dados tr.linha-sel td:first-child { box-shadow: inset 3px 0 0 var(--marca)
 .painel-perigo { border-color: color-mix(in srgb, var(--critico) 35%, var(--borda)); }
 .chave-totp { font-family: var(--mono); font-size: 14px; letter-spacing: .04em; padding: 4px 8px; background: var(--superficie-2);
   border-radius: 6px; user-select: all; word-break: break-all; }
+/* sessão 40: os 10 códigos de recuperação, em duas colunas, fáceis de copiar à mão */
+.codigos-recuperacao { display: grid; grid-template-columns: repeat(auto-fill, minmax(31ch, 1fr)); gap: 4px 28px; margin: 8px 0; padding-left: 22px; }
+.codigos-recuperacao code { font-family: var(--mono); font-size: 14px; letter-spacing: .04em; white-space: nowrap; }
 .acoes-linha { display: flex; gap: 2px; flex-wrap: wrap; }
 .acoes-linha .botao { padding: 2px 6px; }
 table.dados tr.linha-alerta td { background: color-mix(in srgb, var(--alerta) 10%, transparent); }
@@ -433,6 +436,18 @@ table.dados tr.linha-base td { color: var(--tinta-2); font-style: italic; backgr
 .icone { display: block; flex: none; }
 .rodape-lateral { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--borda); display: grid; gap: 6px; }
 .tema-lateral { display: flex; gap: 4px; padding: 2px 10px; }
+.aparencia-lateral { display: grid; gap: 6px; }
+/* sessão 39: guia de primeiro acesso — cartão no canto (acima da gaveta e do véu), destaque só com contorno */
+.guia { position: fixed; right: 20px; bottom: 20px; z-index: 80; width: min(390px, calc(100vw - 40px)); display: grid; gap: 8px;
+  padding: 14px 16px; background: var(--superficie); color: var(--tinta); border: 1px solid var(--borda); border-radius: var(--raio);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .22); }
+.guia h2 { margin: 0; font-size: 16px; }
+.guia p { margin: 0; line-height: 1.45; }
+.guia .guia-contagem { font-size: 12px; color: var(--apagado); }
+.guia-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.guia:focus { outline: 2px solid var(--foco); outline-offset: 2px; }
+.guia-alvo { outline: 3px solid var(--marca) !important; outline-offset: 3px; border-radius: 8px; }
+@media (max-width: 640px) { .guia { right: 10px; left: 10px; bottom: 10px; width: auto; } }
 .tema-lateral .chip { flex: 1; padding: 3px 6px; }
 .conta-lateral { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px 10px;
   border: 0; border-radius: 8px; background: none; color: var(--tinta); cursor: pointer; font: inherit; text-align: left; }

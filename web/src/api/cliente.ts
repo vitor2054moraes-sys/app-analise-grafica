@@ -4,7 +4,7 @@ import type {
   Agenda, Agendamento, AgendamentoEntrada, Anatomia, Auditoria, Bilhete, Bilhetes, Capital, CatalogoSetups, Comparacao, ConfigLocal,
   Analogos, ConfigRsi, GestaoRisco, EstudoIguais, EstudoRegioes, ToposFundosIguais, Liquidez, LivroOfertas, MapaLiquidez, MesesRegiao, RegioesLiquidez, PeriodoRsi, PosEvento, Rsi, Carteira, Carteiras, Categoria, Intervalo, Janela, ResultadoBusca, Sopr, Squeeze, TipoAtivo, ValorOutros, ComparaRelatorio, RelatorioCarteira, AgendarRelatorio, ListaCripto, PainelCripto, EventosCripto, LivroTempo, PeriodoLivro, UsoResumo, UsoConfig,
   ContextoPeriodo, DetalheSetup, Escala, EstadoAuth, Eventos, FontesSeguranca, Grafico, Medo, MeusDados, Padroes, Papel, PedidoConfig,
-  PedidoTeste, Periodo, Radar, Radar13F, Resumo, Risco, Setups, TipoBilhete, Usuario, ValorMercado, Backups,
+  PedidoTeste, Periodo, Radar, Radar13F, Resumo, Risco, Setups, SituacaoSegundoFator, TipoBilhete, Usuario, ValorMercado, Backups,
   Varredura, Verificacao, AjudaRastreador, ResultadoRastreador, IntervaloRastreador, UniversoRastreador, TendenciaMacro, RastreadorSalvo, RastreadoresSalvos, AvisosRastreador, EstudoMedo,
 } from "./tipos";
 
@@ -428,17 +428,32 @@ export function useAcesso() {
     aceitarAviso: useMutation({ mutationFn: () => enviar<{ usuario: Usuario }>("POST", "/api/conta/aviso"), onSuccess: atualizarEu }),
     perfil: useMutation({ mutationFn: (nome: string) => enviar<{ usuario: Usuario }>("PUT", "/api/conta", { nome }), onSuccess: atualizarEu }),
     excluirConta: useMutation({ mutationFn: (senha: string) => enviar("POST", "/api/conta/excluir", { senha }), onSuccess: recomecar }),
-    totpIniciar: useMutation({ mutationFn: () => enviar<{ segredo: string; uri: string; qr: string }>("POST", "/api/conta/totp/iniciar") }),
+    // sessão 40: o confirmar NÃO atualiza a conta sozinho — a tela mostra os códigos e só depois chama concluir()
+    totpIniciar: useMutation({
+      mutationFn: (senha?: string) =>
+        enviar<{ segredo: string; uri: string; qr: string }>("POST", "/api/conta/totp/iniciar", senha ? { senha } : undefined),
+    }),
     totpConfirmar: useMutation({
-      mutationFn: (codigo: string) => enviar<{ usuario: Usuario }>("POST", "/api/conta/totp/confirmar", { codigo }),
-      onSuccess: atualizarEu,
+      mutationFn: (codigo: string) =>
+        enviar<{ usuario: Usuario; codigos_recuperacao: string[] }>("POST", "/api/conta/totp/confirmar", { codigo }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ["segundo-fator"] }),
     }),
     totpDesativar: useMutation({
       mutationFn: (senha: string) => enviar<{ usuario: Usuario }>("POST", "/api/conta/totp/desativar", { senha }),
-      onSuccess: atualizarEu,
+      onSuccess: (r) => { atualizarEu(r); qc.invalidateQueries({ queryKey: ["segundo-fator"] }); },
     }),
+    novosCodigos: useMutation({
+      mutationFn: (p: { senha: string; codigo: string }) =>
+        enviar<{ codigos_recuperacao: string[] }>("POST", "/api/conta/segundo-fator/codigos", p),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ["segundo-fator"] }),
+    }),
+    marcarGuia: useMutation({ mutationFn: () => enviar<{ usuario: Usuario }>("POST", "/api/conta/guia"), onSuccess: atualizarEu }),
+    concluir: atualizarEu,
   };
 }
+
+export const useSegundoFator = () =>
+  useQuery({ queryKey: ["segundo-fator"], queryFn: ({ signal }) => obter<SituacaoSegundoFator>("/api/conta/segundo-fator", { signal }) });
 
 export const useMeusDados = (ativo: boolean) =>
   useQuery({ queryKey: ["meus-dados"], queryFn: ({ signal }) => obter<MeusDados>("/api/conta/dados", { signal }), enabled: ativo, staleTime: 0 });
@@ -482,6 +497,10 @@ export function useAdmin() {
     }),
     redefinir: useMutation({
       mutationFn: (id: string) => enviar<{ usuario: Usuario; senha_provisoria: string }>("POST", `/api/admin/usuarios/${enc(id)}/senha`),
+      onSuccess: recarregar,
+    }),
+    zerarFator: useMutation({
+      mutationFn: (id: string) => enviar<{ havia: boolean }>("POST", `/api/admin/usuarios/${enc(id)}/segundo-fator/zerar`),
       onSuccess: recarregar,
     }),
     encerrar: useMutation({ mutationFn: (id: string) => enviar("DELETE", `/api/admin/usuarios/${enc(id)}/sessoes`), onSuccess: recarregar }),

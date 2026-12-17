@@ -21,7 +21,7 @@ from .. import locais
 log = logging.getLogger("analisegrafica")
 PASTA = locais.PASTA
 CAMINHO: Path = PASTA / "acesso.db"
-ACOMPANHANTES = ("primeiro-acesso.txt", "chave-auditoria.dpapi")
+ACOMPANHANTES = ("primeiro-acesso.txt", "chave-auditoria.dpapi", "chave-recuperacao.dpapi")
 VERSAO = 1
 
 ESQUEMA = """
@@ -203,6 +203,14 @@ CREATE TABLE IF NOT EXISTS alertas_email_pref (
     ultimo_erro TEXT,
     atualizado_em TEXT NOT NULL
 );
+-- códigos de recuperação do segundo fator (sessão 40, acesso/recuperacao.py): só o HMAC com chave, uso único
+CREATE TABLE IF NOT EXISTS codigos_recuperacao (
+    codigo_hmac TEXT PRIMARY KEY,
+    usuario_id TEXT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    criado_em TEXT NOT NULL,
+    usado_em TEXT
+);
+CREATE INDEX IF NOT EXISTS codigos_recuperacao_usuario ON codigos_recuperacao(usuario_id);
 """
 
 
@@ -219,6 +227,7 @@ def conexao():
         _migrar_faixa_dos_avisos(con)
         _migrar_email_dos_avisos(con)
         _garantir_colunas(con, "alertas_media", COLUNAS_ALVO)
+        _garantir_colunas(con, "usuarios", COLUNAS_USUARIO)
         yield con
     finally:
         con.close()
@@ -279,6 +288,10 @@ COLUNAS_ALVO = {"valor": "REAL", "direcao": "TEXT", "obs_dia": "TEXT", "obs_min"
                 "disparado_em": "TEXT",
                 # "repetir quando o ativo chegar x mais que uma vez" (pedido do usuário, sessão 27)
                 "repetir": "INTEGER NOT NULL DEFAULT 0", "armado": "INTEGER NOT NULL DEFAULT 1", "disparado_dia": "TEXT"}
+
+
+# sessão 40: o guia de primeiro acesso fica guardado por conta (antes: no navegador)
+COLUNAS_USUARIO = {"guia_visto_em": "TEXT"}
 
 
 def _garantir_colunas(con: sqlite3.Connection, tabela: str, colunas: dict[str, str]) -> None:

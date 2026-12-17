@@ -5,7 +5,7 @@ import { TIPOS_ATIVO, type TipoAtivo, type TipoBilhete, type Usuario } from "./a
 import { ProvedorDica, teclasDeGrupo } from "./componentes/base";
 import { tt, useIdioma } from "./util/idioma";
 import { LimiteErro } from "./componentes/LimiteErro";
-import { Entrada, Logo, Pendencias } from "./funcionalidades/acesso/Entrada";
+import { CHAVE_RECUPERACAO, Entrada, Logo, Pendencias } from "./funcionalidades/acesso/Entrada";
 import { MinhaConta } from "./funcionalidades/acesso/MinhaConta";
 import { Cabecalho } from "./funcionalidades/ativo/Cabecalho";
 import { PainelCapital } from "./funcionalidades/capital/PainelCapital";
@@ -17,6 +17,7 @@ import {
   type Area, type Pagina,
 } from "./funcionalidades/navegacao/BarraLateral";
 import { PainelTipo } from "./funcionalidades/navegacao/PainelTipo";
+import { Guia } from "./funcionalidades/navegacao/Guia";
 import { PainelRisco } from "./funcionalidades/risco/PainelRisco";
 import { PainelEstudoMedo } from "./funcionalidades/medo/EstudoExtremos";
 import { AbaTempoUso, AvisoUso, useContadorUso } from "./funcionalidades/uso/TempoDeUso";
@@ -90,7 +91,7 @@ export default function App() {
   if (auth.isLoading) return <div className="entrada"><div className="carregando">{t("Carregando…")}</div></div>;
   if (auth.error) return <div className="entrada"><div className="erro" role="alert">{t("Não foi possível falar com o servidor do app.")}</div></div>;
   if (!u) return <Entrada primeiroAcesso={!!auth.data?.primeiro_acesso} />;
-  if (u.trocar_senha || !u.aviso_ok) return <Pendencias usuario={u} />;
+  if (u.trocar_senha || !u.aviso_ok || u.precisa_2fa) return <Pendencias usuario={u} />;
   return <Principal usuario={u} />;
 }
 
@@ -99,14 +100,15 @@ function Principal({ usuario }: { usuario: Usuario }) {
   const { t } = useIdioma();
   const inicial = useRef(lerUrl(admin)).current;
   const [ativo, setAtivo] = useState(inicial.ativo);
-  // sessão 31 (revisão): o administrador sem o segundo fator vê o aviso até ativar (ou fechar nesta sessão do navegador)
-  const [semFatorFechado, setSemFatorFechado] = useState(() => sessionStorage.getItem("analisegrafica-aviso-fator") === "1");
+  // sessão 40: o admin sem segundo fator nem chega aqui (pendência). Quem entrou com um código de recuperação vê quantos restam.
+  const [recuperacao, setRecuperacao] = useState(() => sessionStorage.getItem(CHAVE_RECUPERACAO));
   const [pagina, setPagina] = useState<Pagina>(inicial.pagina);
   const [cart, setCart] = useState<string | null>(inicial.cart);
   const [tipo, setTipo] = useState<TipoAtivo | null>(inicial.tipo);   // filtro da busca (pedido do usuário)
   const [painelTipo, setPainelTipo] = useState(false);                 // lista dos maiores do tipo
   const [gaveta, setGaveta] = useState(false);                         // barra lateral em tela estreita
   const [tema, setTema] = useTema();
+  const [guia, setGuia] = useState(() => !usuario.guia_visto);   // sessão 39: guia de primeiro acesso (sessão 40: na conta)
   const [tipoBilhete, setTipoBilhete] = useState<TipoBilhete>("sessoes");
   const { sair } = useAcesso();
   const area = areaDe(pagina);
@@ -143,6 +145,8 @@ function Principal({ usuario }: { usuario: Usuario }) {
     setPainelTipo(true);
   };
   const fecharGaveta = useCallback(() => setGaveta(false), []);
+  const fecharGuia = useCallback(() => setGuia(false), []);
+  const guiaNoAtivo = useCallback(() => setPagina((p) => (areaDe(p) === "ativo" ? p : "visao")), []);
   const abasDaArea = area === "ativo" ? ABAS_ATIVO : area === "mercado" ? ABAS_MERCADO : null;
   const sistema = PAGINAS_SISTEMA.find((p) => p.id === pagina);
   const contador = useContadorUso(area ?? "sistema");   // sessão 14: tempo de uso (só se a pessoa ligou)
@@ -153,14 +157,15 @@ function Principal({ usuario }: { usuario: Usuario }) {
     <ProvedorDica>
       <div className="app-layout">
         <BarraLateral usuario={usuario} area={area} pagina={pagina} ativo={ativo} irArea={irArea} irPara={setPagina}
-                      tema={tema} setTema={setTema} sair={() => sair.mutate()} aberta={gaveta} fechar={fecharGaveta} />
+                      tema={tema} setTema={setTema} sair={() => sair.mutate()} aberta={gaveta} fechar={fecharGaveta}
+                      abrirGuia={() => { setGaveta(false); setGuia(true); }} />
         <div className={`app-principal${PAGINAS_LARGAS.has(pagina) ? " largo" : ""}`}>
           <header className="topo">
             <button type="button" className="botao fantasma so-estreito" aria-expanded={gaveta} onClick={() => setGaveta(true)}
                     aria-label={t("Abrir o menu")}><Icone nome="menu" /></button>
             <div className="marca so-estreito"><Logo /><div>Análise Gráfica</div></div>
             <CampoBusca tipo={tipo} limparTipo={() => { setTipo(null); setPainelTipo(false); }} escolher={abrir} />
-            <div className="tipos-ativo" role="group" aria-label={t("Tipos de ativo: mostra os maiores e filtra a busca")}>
+            <div className="tipos-ativo" data-guia="tipos" role="group" aria-label={t("Tipos de ativo: mostra os maiores e filtra a busca")}>
               {TIPOS_ATIVO.map((x) => (
                 <button key={x.id} type="button" className="chip" aria-pressed={tipo === x.id} aria-expanded={tipo === x.id && painelTipo}
                         onClick={() => clicarTipo(x.id)}>{t(x.nome)}</button>
@@ -169,13 +174,14 @@ function Principal({ usuario }: { usuario: Usuario }) {
           </header>
 
           {painelTipo && tipo && <PainelTipo tipo={tipo} abrir={abrir} fechar={() => setPainelTipo(false)} />}
-          {admin && !usuario.totp_ativo && pagina !== "conta" && !semFatorFechado && (
+          {recuperacao !== null && (
             <div className="aviso-fator" role="status">
-              <span><strong>{t("Sua conta de administrador está sem o segundo fator.")}</strong>{" "}
-                {t("Quem descobrir a senha entra com acesso a tudo (contas, configuração e chaves, bilhetes). Ative o aplicativo autenticador em")}{" "}
-                <button type="button" className="link-linha" onClick={() => setPagina("conta")}><u>{t("Conta e detalhes")}</u></button>.</span>
+              <span><strong>{t("Você entrou com um código de recuperação; restam {n}.", { n: recuperacao })}</strong>{" "}
+                {t("Se perdeu o celular, configure o novo em")}{" "}
+                <button type="button" className="link-linha" onClick={() => setPagina("conta")}><u>{t("Conta e detalhes")}</u></button>{" "}
+                {t("(Trocar de celular) e gere códigos novos.")}</span>
               <button type="button" className="botao fantasma pequeno"
-                      onClick={() => { sessionStorage.setItem("analisegrafica-aviso-fator", "1"); setSemFatorFechado(true); }}>{t("Agora não")}</button>
+                      onClick={() => { sessionStorage.removeItem(CHAVE_RECUPERACAO); setRecuperacao(null); }}>{t("Entendi")}</button>
             </div>
           )}
 
@@ -191,7 +197,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
           {sistema && <div className="titulo-area"><h1>{t(sistema.nome)}</h1><p>{t(sistema.dica)}</p></div>}
 
           {abasDaArea && (
-            <nav className="abas" role="tablist" aria-label={area === "ativo" ? t("Análises de {ativo}", { ativo }) : t("Mercado")}
+            <nav className="abas" data-guia="abas" role="tablist" aria-label={area === "ativo" ? t("Análises de {ativo}", { ativo }) : t("Mercado")}
                  onKeyDown={teclasDeGrupo('[role="tab"]', true)}>
               {abasDaArea.map((a) => (
                 <button key={a.id} role="tab" className="aba" aria-selected={pagina === a.id} tabIndex={pagina === a.id ? 0 : -1}
@@ -237,6 +243,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
               )}
             </Suspense>
           </LimiteErro>
+          {guia && <Guia papel={usuario.papel} fechar={fecharGuia} irAtivo={guiaNoAtivo} setGaveta={setGaveta} />}
           {contador.aviso && <AvisoUso texto={contador.aviso} fechar={contador.fechar} adiar={contador.adiar} />}
           {alertas.novos && <AvisoAlertas avisos={alertas.novos} fechar={alertas.fechar} ver={() => setPagina("alertas")} />}
           {alertasR.novos && <AvisoRastreadorNaTela avisos={alertasR.novos} fechar={alertasR.fechar} ver={() => setPagina("alertas")} />}

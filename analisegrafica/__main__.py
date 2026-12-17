@@ -88,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
     s_ct = sub.add_parser("contas", help="banco de contas: backup, listar backups, restaurar (com o app PARADO)")
     s_ct.add_argument("acao", choices=["backup", "listar", "restaurar"])
     s_ct.add_argument("pasta", nargs="?", help="pasta do backup para 'restaurar' (ex.: 2026-11-17_130500)")
+    s_zf = sub.add_parser("zerar-segundo-fator", help="apaga o 2º fator de uma conta (perdeu o celular e os códigos); "
+                                                       "só neste computador")
+    s_zf.add_argument("email")
     s_ag = sub.add_parser("agenda", help="agenda da análise gráfica (usado pelo Agendador do Windows)")
     s_ag.add_argument("acao", choices=["executar", "listar"], help="executar = roda o que venceu; listar = mostra")
     for nome, ajuda in (("analisar", "analisa um ou mais tickers"), ("varrer", "analisa a lista do config.toml e gera um ranking"),
@@ -174,6 +177,17 @@ def main(argv: list[str] | None = None) -> int:
         r = banco.restaurar(alvo)
         auditoria.registrar("backup_restaurado", detalhe=f"de {alvo.name}")
         print(r, "| auditoria:", auditoria.verificar_cadeia())
+        return 0
+    if args.cmd == "zerar-segundo-fator":
+        from .acesso import banco, contas
+        with banco.conexao() as c:
+            u = c.execute("SELECT id FROM usuarios WHERE email = ?", (args.email.strip(),)).fetchone()
+        if u is None:
+            print("conta não encontrada")
+            return 1
+        havia = contas.zerar_segundo_fator(u["id"], ip="linha de comando")
+        print("segundo fator zerado: no próximo login a conta cadastra de novo" if havia else
+              "a conta não tinha segundo fator ativo (os códigos e sessões foram limpos)")
         return 0
     if args.cmd == "chave-mestra":
         from .acesso import cofre
