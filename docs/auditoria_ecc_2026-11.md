@@ -74,7 +74,7 @@ Nenhum achado crítico ou alto.
 | 4 | média | `api/servicos.py` com 1.641 linhas ("objeto deus") | ○ Pendente (refatoração em módulos de caso de uso). Sessão 23: os casos de uso novos já nascem em arquivos próprios (`servicos_rastreador`, `servicos_macro`) |
 | 5 | média | Threads de fundo sem orçamento comum para o Yahoo | ✓ Sessão 24: no máximo 3 recálculos de fundo ao mesmo tempo no app inteiro (`FUNDO_SIMULTANEOS`) |
 | 6 | média | Pacote único de ~795 kB | ✓ Abas sob demanda (386 kB no início) e `/assets` com cache longo |
-| 7 | média | Respostas pesadas montadas barra a barra | ○ Pendente |
+| 7 | média | Respostas pesadas montadas barra a barra | ✓ Sessão 41: medido antes (dados sintéticos, sem rede) — o gráfico completo levava ~0,9 s com 9 mil barras diárias e ~1,5 s com 10 mil de 1 min, quase tudo no `limpo` e no `_tempo` de cada barra. Agora as datas saem de uma vez (`_tempos`), velas/volume/médias por colunas (`_velas_volume`, `_linhas`) e o `limpo` tem caminho rápido para os tipos simples: ~0,2 s nos dois casos (4 a 7 vezes mais rápido). `tests/test_respostas_rapidas.py` confere que a resposta é IGUAL à do código antigo |
 | 8 | média | Consultas da tela não são canceladas (sem `AbortSignal`) | ✓ Sessão 24: as 58 consultas passam o `signal` do React Query ao `fetch` |
 | 9 | baixa | `memo_ttl` sem limite de memória | ✓ Sessão 24: `max_chaves` (256 por função; sai o calculado há mais tempo) |
 | 10 | baixa | A agenda limpa o cache de todos; "Executar agora" segura o pedido HTTP | ✓ Sessão 24: esquece só o ativo/período (`memo_ttl.esquecer`); "Executar agora" em segundo plano (202 + `executando`) |
@@ -86,5 +86,5 @@ Ficam:
 1. **ESLint** (3.5): o ESLint 9 e o typescript-eslint 8 pedem Node ≥ 18.18; aqui é 18.13. Atualizar o Node é decisão do
    usuário (instala no sistema); depois, ESLint com as regras de hooks e de acessibilidade, versão fixada.
 2. **Separar `servicos.py`** (4.4), por fatias, com os testes protegendo (os casos de uso novos já nascem separados).
-3. **Respostas pesadas montadas barra a barra** (4.7): medir antes (quais rotas, quanto tempo) e vetorizar onde valer.
+3. ~~Respostas pesadas montadas barra a barra (4.7)~~ — feito na sessão 41 (19/12/2026).
 4. Baixos: CORS da porta 5173 (1.5, sem efeito prático); agenda por dono quando houver mais de um admin (1.7).

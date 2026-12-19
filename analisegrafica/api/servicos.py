@@ -50,7 +50,17 @@ class AtivoNaoEncontrado(LookupError):
 
 # ------------------------------------------------------------------ infraestrutura
 def limpo(x):
-    """Converte numpy/pandas em tipos JSON; NaN/inf viram None."""
+    """Converte numpy/pandas em tipos JSON; NaN/inf viram None.
+
+    Sessão 41 (auditoria ECC, achado 4.7): atalho pelos tipos EXATOS do Python antes da cadeia de `isinstance`. Num
+    gráfico de 9 mil barras são ~90 mil valores, e a cadeia levava ~0,8 s; o resultado é o mesmo."""
+    tipo = type(x)
+    if tipo is float:
+        return x if math.isfinite(x) else None
+    if tipo is str or tipo is int or tipo is bool or x is None:
+        return x
+    if tipo is list:
+        return [limpo(v) for v in x]
     if isinstance(x, dict):
         return {str(k): limpo(v) for k, v in x.items()}
     if isinstance(x, (list, tuple, set)):
@@ -683,6 +693,37 @@ def _tempo(ts: pd.Timestamp, intraday: bool) -> int:
     return int(pd.Timestamp(ts).value // 10 ** 9)
 
 
+def _tempos(indice, intraday: bool) -> list[int]:
+    """`_tempo` de cada barra, de uma vez (sessão 41, achado 4.7: barra a barra, 10 mil barras intradiárias levavam
+    ~0,7 s). Índice que não é de datas cai no caminho de sempre."""
+    if not isinstance(indice, pd.DatetimeIndex):
+        return [_tempo(i, intraday) for i in indice]
+    if intraday and indice.tz is not None:
+        indice = indice.tz_localize(None)
+    return (indice.as_unit("ns").asi8 // 10 ** 9).tolist()
+
+
+def _colunas(df: pd.DataFrame, *nomes: str) -> list[list[float]]:
+    return [df[n].to_numpy(dtype=float).tolist() for n in nomes]
+
+
+def _velas_volume(df: pd.DataFrame, tempos: list[int]) -> tuple[list[dict], list[dict]]:
+    o, h, lo, c, v = _colunas(df, "open", "high", "low", "close", "volume")
+    velas = [{"time": t, "open": a, "high": b, "low": m, "close": f} for t, a, b, m, f in zip(tempos, o, h, lo, c)]
+    sobe = (df["close"] >= df["open"]).to_numpy().tolist()
+    return velas, [{"time": t, "value": x, "sobe": s} for t, x, s in zip(tempos, v, sobe)]
+
+
+def _linhas(medias: dict, tempos: list[int]) -> dict:
+    """Cada média como pontos {time, value}, sem os NaN (o começo da janela)."""
+    saida = {}
+    for nome, s in medias.items():
+        vals = s.to_numpy(dtype=float)
+        saida[nome] = [{"time": t, "value": x} for t, x, nan in zip(tempos, vals.tolist(), np.isnan(vals).tolist())
+                       if not nan]
+    return saida
+
+
 @memo_ttl(120, velho_max=600)   # tem intraday: no máximo 10 min de atraso
 def _barras(t: str, periodo: str) -> pd.DataFrame:
     return precos.barras(t, periodo)
@@ -695,11 +736,8 @@ def grafico(texto: str, periodo: str) -> dict:
     if df is None or df.empty:
         raise AtivoNaoEncontrado(f"{a.ticker}: sem barras para {periodo}")
     intraday = periodo in ("1d", "1s", "1m")
-    tempos = [_tempo(i, intraday) for i in df.index]
-    velas = [{"time": t, "open": float(o), "high": float(h), "low": float(lo), "close": float(c)}
-             for t, o, h, lo, c in zip(tempos, df["open"], df["high"], df["low"], df["close"])]
-    sobe = (df["close"] >= df["open"]).to_numpy()
-    volume = [{"time": t, "value": float(v), "sobe": bool(s)} for t, v, s in zip(tempos, df["volume"], sobe)]
+    tempos = _tempos(df.index, intraday)
+    velas, volume = _velas_volume(df, tempos)
     medias = {}
     if intraday:
         tp = (df["high"] + df["low"] + df["close"]) / 3
@@ -713,7 +751,7 @@ def grafico(texto: str, periodo: str) -> dict:
     else:
         for n in (10, 40):
             medias[f"MM{n} semanas"] = df["close"].rolling(n, min_periods=n).mean()
-    linhas = {nome: [{"time": t, "value": float(v)} for t, v in zip(tempos, s) if pd.notna(v)] for nome, s in medias.items()}
+    linhas = _linhas(medias, tempos)
     intervalo = precos.BARRAS_GRAFICO[periodo][0]
     return limpo({"ticker": a.ticker, "periodo": periodo, "intervalo": intervalo, "intraday": intraday,
                   "velas": velas, "volume": volume, "medias": linhas, "fuso": a.fuso if intraday else None})
@@ -738,11 +776,8 @@ def grafico_completo(texto: str, intervalo: str) -> dict:
     if df is None or df.empty:
         raise AtivoNaoEncontrado(f"{a.ticker}: sem barras de {intervalo}")
     intraday = intervalo in INTRADAY
-    tempos = [_tempo(i, intraday) for i in df.index]
-    velas = [{"time": t, "open": float(o), "high": float(h), "low": float(lo), "close": float(c)}
-             for t, o, h, lo, c in zip(tempos, df["open"], df["high"], df["low"], df["close"])]
-    sobe = (df["close"] >= df["open"]).to_numpy()
-    volume = [{"time": t, "value": float(v), "sobe": bool(s)} for t, v, s in zip(tempos, df["volume"], sobe)]
+    tempos = _tempos(df.index, intraday)
+    velas, volume = _velas_volume(df, tempos)
     c = df["close"]
     if intraday:
         tp = (df["high"] + df["low"] + c) / 3
@@ -754,7 +789,7 @@ def grafico_completo(texto: str, intervalo: str) -> dict:
         medias = {f"MM{n} semanas": c.rolling(n, min_periods=n).mean() for n in (10, 40)}
     else:
         medias = {"MM12 meses": c.rolling(12, min_periods=12).mean()}
-    linhas = {nome: [{"time": t, "value": float(v)} for t, v in zip(tempos, s) if pd.notna(v)] for nome, s in medias.items()}
+    linhas = _linhas(medias, tempos)
     return limpo({"ticker": a.ticker, "periodo": None, "intervalo": intervalo, "intraday": intraday, "completo": True,
                   "alcance": precos.INTERVALOS_GRAFICO[intervalo], "velas": velas, "volume": volume, "medias": linhas,
                   "fuso": a.fuso if intraday else None})
@@ -1348,7 +1383,7 @@ def setups(texto: str, escala: str = "diario", anos: int = 10, custo: float | No
 
 
 def _detalhe(a: Ativo, d: pd.DataFrame, i0: int, res: dict, linha: dict, escala: str) -> dict:
-    t = [_tempo(x, False) for x in d.index]
+    t = _tempos(d.index, False)
     bh = bt.buy_and_hold(d, i0)
     curva = res["curva"][i0:]
     ops = [bt.operacao_dict(o, d.index) | {"t_entrada": t[o.entrada_i], "t_saida": t[o.saida_i]}
@@ -1678,8 +1713,7 @@ def rsi_ativo(texto: str, periodo: str = "1a", n: int = 14, sobrecompra: float =
         "ticker": a.ticker, "periodo": periodo, "config": res["config"], "presets": an_rsi.PRESETS,
         "ultimo_fechamento": d.index[-1].strftime("%Y-%m-%d"),
         "historico": {"inicio": d.index[0].strftime("%Y-%m-%d"), "barras": len(d)},
-        "velas": [{"time": _segundos(i), "open": float(o), "high": float(h), "low": float(lo), "close": float(c)}
-                  for i, o, h, lo, c in zip(janela.index, janela["open"], janela["high"], janela["low"], janela["close"])],
+        "velas": _velas_volume(janela, _tempos(janela.index, False))[0],
         "rsi": [{"time": _segundos(p["data"]), "value": p["valor"]} for p in res["serie"] if dentro(p["data"])],
         "cruzamentos": [{**x, "time": _segundos(x["data"])} for x in res["cruzamentos"] if dentro(x["data"])],
         "divergencias": [{**x, "time_1": _segundos(x["data_1"]), "time_2": _segundos(x["data_2"]),
