@@ -56,7 +56,8 @@ export interface Metricas {
   amostra_pequena?: boolean; historico_completo?: boolean; retorno_total?: number | null;
   retorno_anualizado?: number | null; volatilidade?: number | null; sharpe?: number | null;
   sortino?: number | null; calmar?: number | null; var95?: number | null; cvar95?: number | null;
-  beta?: number | null; correlacao?: number | null; drawdown_max?: number | null; drawdown_pico?: string;
+  beta?: number | null; correlacao?: number | null; omega?: number | null; ulcer?: number | null;
+  information_ratio?: number | null; drawdown_max?: number | null; drawdown_pico?: string;
   drawdown_fundo?: string; drawdown_atual?: number | null; melhor_dia?: number | null; pior_dia?: number | null;
   pct_dias_positivos?: number | null; taxa_livre?: number | null; leitura?: string;
 }

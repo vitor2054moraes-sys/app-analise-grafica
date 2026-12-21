@@ -90,6 +90,9 @@ button, input, select { font: inherit; color: inherit; }
            padding: 6px 12px; margin: 2px 0 12px; }
 .limites p { margin: 4px 0; }
 .aviso-linha { font-size: 12px; color: var(--tinta-2); background: var(--superficie-2); border-radius: 8px; padding: 6px 10px; margin-top: 8px; }
+/* sessão 43: aviso padrão de função trazida de ferramenta externa (selo "Ferramenta" + não é recomendação) */
+.aviso-fonte { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.aviso-fonte .selo { flex: none; }
 
 .carregando { color: var(--apagado); padding: 24px 0; display: flex; align-items: center; gap: 8px; }
 .carregando::before {

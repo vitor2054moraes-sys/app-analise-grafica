@@ -136,4 +136,5 @@ própria, conferida contra uma biblioteca de referência; o porquê e o trade-of
 
 ## Licença
 [MIT](LICENSE). O código de terceiros em `analisegrafica/dados/terceiros/` mantém a licença dele (também MIT,
-`LICENSE-trader-skill`). Os dados de mercado continuam com os termos de cada fonte (ver acima).
+`LICENSE-trader-skill`). As fontes da apresentação, Source Serif 4 e Libre Franklin, são SIL Open Font License 1.1
+(`web/src/funcionalidades/apresentacao/fontes/OFL-SourceSerif4.txt` e `OFL-LibreFranklin.txt`). Os dados de mercado continuam com os termos de cada fonte (ver acima).

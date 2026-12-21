@@ -8,7 +8,7 @@
 - Sessão 27: preço-alvo (tipo 'preco'; valor = o alvo, direcao = 'sobe'/'cai') — só a cotação, sem histórico; avisa uma
   vez e desliga (`acesso/alertas.disparar_preco`); só conta o que o preço fez depois de o alerta ser ligado.
 - Sessão 36: medo × ganância (tipo 'medo'; direcao = 'ambos'/'medo'/'ganancia') — o índice diário de cada FECHAMENTO
-  (`servicos.medo_diario`); avisa quando ele ENTRA no extremo, com a data do dia em que entrou: se o app estava fechado
+  (`servicos_medo.medo_diario`); avisa quando ele ENTRA no extremo, com a data do dia em que entrou: se o app estava fechado
   nesse dia, o aviso sai na próxima conferência (até DIAS_ATRAS_MEDO). Só contam entradas depois de o alerta ser criado.
 
 Dados: barras diárias de 10 anos (`precos.diario`, o MESMO histórico das médias do gráfico, cache de 4 h) e o
@@ -32,6 +32,7 @@ from ..ativos import sem_volume
 from ..dados import catalogo, precos
 from ..dados import valor_mercado as dd_vm
 from . import servicos
+from . import servicos_medo
 from .servicos import limpo, memo_ttl
 
 log = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ def _medir_medo(t: str, r: dict) -> dict:
     nesse fechamento."""
     out = {"media": None, "direcao": r.get("direcao") or "ambos"}
     try:
-        md = servicos.medo_diario(t)
+        md = servicos_medo.medo_diario(t)
     except Exception:  # noqa: BLE001 — sem histórico: a célula diz
         return out | {"motivo": "sem histórico para o medo × ganância"}
     le = md["leitura"]
@@ -127,7 +128,7 @@ def _vale(r: dict, lado: str) -> bool:
 def _avaliar_medo(r: dict, t: str, hoje: pd.Timestamp | None = None) -> int:
     """Grava um aviso por ENTRADA no extremo (dia em que entrou), desde a criação do alerta e até DIAS_ATRAS_MEDO dias."""
     try:
-        md = servicos.medo_diario(t)
+        md = servicos_medo.medo_diario(t)
     except Exception:  # noqa: BLE001 — sem histórico agora: tenta na próxima volta
         return 0
     hoje = pd.Timestamp(hoje or pd.Timestamp.now().normalize())

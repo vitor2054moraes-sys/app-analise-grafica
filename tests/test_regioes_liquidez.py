@@ -10,6 +10,7 @@ from analisegrafica.acesso import alertas as ac
 from analisegrafica.acesso import banco
 from analisegrafica.analise import regioes_liquidez as rl
 from analisegrafica.api import servicos as s
+from analisegrafica.api import servicos_liquidez as sl
 from analisegrafica.api import servicos_alertas as sa
 from analisegrafica.api.app import criar_app
 
@@ -110,11 +111,11 @@ def diario_fixo(monkeypatch):
     d = _passeio(900)
     monkeypatch.setattr(s, "_diario", lambda t: d)
     monkeypatch.setattr(s, "ativo", lambda texto: s.classificar(texto.upper(), "EQUITY"))
-    s.regioes_liquidez.limpar()
-    s.regioes_estudo.limpar()
+    sl.regioes_liquidez.limpar()
+    sl.regioes_estudo.limpar()
     yield d
-    s.regioes_liquidez.limpar()
-    s.regioes_estudo.limpar()
+    sl.regioes_liquidez.limpar()
+    sl.regioes_estudo.limpar()
 
 
 def test_rotas_das_regioes_e_do_estudo(diario_fixo):

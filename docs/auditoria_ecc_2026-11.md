@@ -71,7 +71,7 @@ Nenhum achado crítico ou alto.
 | 1 | alta | Cache em disco sem trava e com `.tmp` compartilhado; histórico intradiário sobrescrito | ✓ Sessão 24: `.tmp` único, cálculo único por chave, `acumular_serie` sob trava (fio + `.lock` entre processos) e nunca troca o histórico pelo pedaço novo; arquivo corrompido vai para o lado |
 | 2 | alta | O "serve o velho e atualiza por trás" está empilhado: dado velho de uma camada interna é gravado como novo | ✓ Sessão 24: só na borda (dentro de um cálculo, vencido é recalculado); cada valor carrega `dados_de` e a API devolve `X-Analise-Dados-De` |
 | 3 | média-alta | Cotações da carteira com a chave pelo conjunto de tickers | ✓ Sessão 24: guardadas POR ATIVO (`cotacao_v2_<ticker>`); só o que falta vai num lote, pela trava dos lotes do Yahoo |
-| 4 | média | `api/servicos.py` com 1.641 linhas ("objeto deus") | ○ Pendente (refatoração em módulos de caso de uso). Sessão 23: os casos de uso novos já nascem em arquivos próprios (`servicos_rastreador`, `servicos_macro`) |
+| 4 | média | `api/servicos.py` com 1.641 linhas ("objeto deus") | ◐ Em parte. Sessão 42 (20/12/2026): extraídos o medo (`servicos_medo`), a liquidez (`servicos_liquidez`) e os setups (`servicos_setups`); `servicos.py` 2033 → 1606 linhas, mesma resposta (506 testes). Padrão: os módulos novos chamam o núcleo por `servicos.X` para o monkeypatch alcançar; ajudantes compartilhados (`so_fechados`, `_periodo_aberto`, `custo_padrao`, primitivas de gráfico, `ativo`, `_diario`) ficam no núcleo. ○ Faltam valor de mercado, padrões/contexto/análogos e agenda. Sessão 23: os casos de uso novos já nascem em arquivos próprios (`servicos_rastreador`, `servicos_macro`) |
 | 5 | média | Threads de fundo sem orçamento comum para o Yahoo | ✓ Sessão 24: no máximo 3 recálculos de fundo ao mesmo tempo no app inteiro (`FUNDO_SIMULTANEOS`) |
 | 6 | média | Pacote único de ~795 kB | ✓ Abas sob demanda (386 kB no início) e `/assets` com cache longo |
 | 7 | média | Respostas pesadas montadas barra a barra | ✓ Sessão 41: medido antes (dados sintéticos, sem rede) — o gráfico completo levava ~0,9 s com 9 mil barras diárias e ~1,5 s com 10 mil de 1 min, quase tudo no `limpo` e no `_tempo` de cada barra. Agora as datas saem de uma vez (`_tempos`), velas/volume/médias por colunas (`_velas_volume`, `_linhas`) e o `limpo` tem caminho rápido para os tipos simples: ~0,2 s nos dois casos (4 a 7 vezes mais rápido). `tests/test_respostas_rapidas.py` confere que a resposta é IGUAL à do código antigo |
@@ -85,6 +85,8 @@ Sessão 24 (27/11/2026): feitos 4.1, 4.2, 4.3, 4.5, 4.8, 4.9, 4.10, 3.2, 3.3, 3.
 Ficam:
 1. **ESLint** (3.5): o ESLint 9 e o typescript-eslint 8 pedem Node ≥ 18.18; aqui é 18.13. Atualizar o Node é decisão do
    usuário (instala no sistema); depois, ESLint com as regras de hooks e de acessibilidade, versão fixada.
-2. **Separar `servicos.py`** (4.4), por fatias, com os testes protegendo (os casos de uso novos já nascem separados).
+2. **Separar `servicos.py`** (4.4), por fatias, com os testes protegendo. Sessão 42: feitas 3 fatias (medo, liquidez,
+   setups; 2033 → 1606 linhas). Faltam valor de mercado (o `aquecer` chama `valor_mercado`), padrões/contexto/análogos
+   (bem patch-entangled) e agenda (`__main__` usa `_analisar_para_agenda`/`_relatar_para_agenda`).
 3. ~~Respostas pesadas montadas barra a barra (4.7)~~ — feito na sessão 41 (19/12/2026).
 4. Baixos: CORS da porta 5173 (1.5, sem efeito prático); agenda por dono quando houver mais de um admin (1.7).

@@ -9,6 +9,10 @@ ajustado (dividendos/desdobramentos):
 - drawdown máximo (com datas de pico e fundo) e Calmar (CAGR / |drawdown|)
 - VaR e CVaR históricos de 1 dia a 95%
 - beta e correlação contra a referência do ativo (SPY; altcoins contra o BTC)
+- Omega (razão ganho/perda sobre o limiar 0), Ulcer Index (profundidade×duração
+  do drawdown) e Information Ratio (retorno ativo ÷ erro de tracking contra a
+  referência) — razões adicionais no estilo de terminais de análise mais amplos
+  (ideia do FinceptTerminal; cálculo próprio). Descrevem o passado, não preveem.
 
 Com menos de 20 retornos (1 dia, 1 semana) as razões não têm amostra: o
 resultado traz `amostra_pequena=True` e deixa Sharpe/Sortino/beta vazios.
@@ -83,31 +87,39 @@ def metricas(fech: pd.Series, ref: pd.Series | None, rf_anual: float, dias_ano: 
     )
     if pequena:
         out.update(volatilidade=None, sharpe=None, sortino=None, calmar=None, var95=None, cvar95=None, beta=None,
-                   correlacao=None, taxa_livre=_f(rf_anual))
+                   correlacao=None, omega=None, ulcer=None, information_ratio=None, taxa_livre=_f(rf_anual))
         return out
 
     media_anual = r.mean() * dias_ano
     vol = r.std(ddof=1) * np.sqrt(dias_ano)
     queda = np.sqrt(np.mean(np.minimum(r, 0) ** 2)) * np.sqrt(dias_ano)
     q05 = r.quantile(0.05)
+    ganhos = r[r > 0].sum()
+    perdas = -r[r < 0].sum()
     out.update(
         volatilidade=_f(vol),
         sharpe=_f((media_anual - rf_anual) / vol) if vol > 0 else None,
         sortino=_f((media_anual - rf_anual) / queda) if queda > 0 else None,
         var95=_f(-q05),
         cvar95=_f(-r[r <= q05].mean()),
+        # Omega (limiar 0): soma dos ganhos ÷ soma das perdas; Ulcer Index: RMS do caminho do drawdown
+        omega=_f(ganhos / perdas) if perdas > 0 else None,
+        ulcer=_f(np.sqrt(np.mean(dd.to_numpy() ** 2))),
         taxa_livre=_f(rf_anual),
     )
     cagr = out["retorno_anualizado"]
     out["calmar"] = _f(cagr / abs(out["drawdown_max"])) if cagr is not None and out["drawdown_max"] else None
 
-    out["beta"], out["correlacao"] = None, None
+    out["beta"], out["correlacao"], out["information_ratio"] = None, None, None
     if ref is not None and len(ref.dropna()):
         rr = ref.dropna().pct_change()
         junto = pd.concat([r, rr], axis=1, join="inner").dropna()
         if len(junto) >= MIN_AMOSTRA and junto.iloc[:, 1].var() > 0:
             out["beta"] = _f(junto.iloc[:, 0].cov(junto.iloc[:, 1]) / junto.iloc[:, 1].var())
             out["correlacao"] = _f(junto.iloc[:, 0].corr(junto.iloc[:, 1]))
+            ativo_menos_ref = junto.iloc[:, 0] - junto.iloc[:, 1]   # retorno ativo (excesso sobre a referência)
+            erro_tracking = ativo_menos_ref.std(ddof=1) * np.sqrt(dias_ano)
+            out["information_ratio"] = _f(ativo_menos_ref.mean() * dias_ano / erro_tracking) if erro_tracking > 0 else None
     return out
 
 

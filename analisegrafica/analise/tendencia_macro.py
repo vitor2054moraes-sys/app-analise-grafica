@@ -29,6 +29,7 @@ CATALOGO = [
     ("Bolsa", "efa", "Países desenvolvidos (fora EUA)", "yahoo", "EFA", "nivel", +1, "Europa, Japão, Austrália… (ETF)"),
     ("Bolsa", "eem", "Emergentes", "yahoo", "EEM", "nivel", +1, "China, Índia, Taiwan, Brasil… (ETF)"),
     ("Juros", "dff", "Juro básico dos EUA (Fed Funds)", "fred", "DFF", "taxa", 0, "a taxa que o Fed controla"),
+    ("Juros", "selic", "Juro básico do Brasil (meta Selic)", "bcb", "432", "taxa", 0, "a taxa que o Copom controla (análoga ao Fed Funds)"),
     ("Juros", "irx", "Título de 3 meses", "yahoo", "^IRX", "taxa", 0, "juro curto do Tesouro americano"),
     ("Juros", "tnx", "Título de 10 anos", "yahoo", "^TNX", "taxa", 0, "juro longo: referência de financiamento e de valuation"),
     ("Juros", "tyx", "Título de 30 anos", "yahoo", "^TYX", "taxa", 0, "juro muito longo"),
@@ -47,6 +48,7 @@ CATALOGO = [
 ]
 TICKERS_YAHOO = sorted({c[4] for c in CATALOGO if c[3] == "yahoo"} | {"HG=F", "GC=F"})
 CODIGOS_FRED = sorted({c[4] for c in CATALOGO if c[3] == "fred"})
+CODIGOS_BCB = sorted({c[4] for c in CATALOGO if c[3] == "bcb"})
 
 
 def _estado(v: float, mm: float, incl: float) -> str:

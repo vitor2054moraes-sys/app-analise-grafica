@@ -8,6 +8,7 @@ from conftest import criar_conta, logar
 from analisegrafica.analise import topos_fundos_iguais as tf
 from analisegrafica.analise.indicadores import atr
 from analisegrafica.api import servicos as s
+from analisegrafica.api import servicos_liquidez as sl
 from analisegrafica.api.app import criar_app
 
 
@@ -117,11 +118,11 @@ def diario_fixo(monkeypatch):
     d = _passeio(1200)
     monkeypatch.setattr(s, "_diario", lambda t: d)
     monkeypatch.setattr(s, "ativo", lambda texto: s.classificar(texto.upper(), "EQUITY"))
-    s.topos_fundos_iguais.limpar()
-    s.topos_fundos_iguais_estudo.limpar()
+    sl.topos_fundos_iguais.limpar()
+    sl.topos_fundos_iguais_estudo.limpar()
     yield d
-    s.topos_fundos_iguais.limpar()
-    s.topos_fundos_iguais_estudo.limpar()
+    sl.topos_fundos_iguais.limpar()
+    sl.topos_fundos_iguais_estudo.limpar()
 
 
 def test_rotas_dos_topos_e_fundos_iguais(diario_fixo):

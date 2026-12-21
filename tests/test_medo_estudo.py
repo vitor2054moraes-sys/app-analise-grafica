@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from conftest import APP, criar_conta, logar
 from analisegrafica.analise import medo
 from analisegrafica.api import servicos as s
+from analisegrafica.api import servicos_medo as smd
 from analisegrafica.api.app import criar_app
 
 
@@ -120,13 +121,13 @@ def cli(monkeypatch):
             raise ValueError("sem histórico")
         return {"ticker": t, "serie": ind, "fechamento": fech, "leitura": medo.leitura(ind)}
 
-    monkeypatch.setattr(s, "medo_diario", falso)
+    monkeypatch.setattr(smd, "medo_diario", falso)
     monkeypatch.setattr(s, "_tipo_do_perfil", lambda t: None)
-    s.medo_estudo.limpar()
-    s._medo_estudo_ativos.limpar()
+    smd.medo_estudo.limpar()
+    smd._medo_estudo_ativos.limpar()
     yield c, cid
-    s.medo_estudo.limpar()
-    s._medo_estudo_ativos.limpar()
+    smd.medo_estudo.limpar()
+    smd._medo_estudo_ativos.limpar()
 
 
 def test_rotas_do_ativo_e_da_carteira(cli):
@@ -145,4 +146,4 @@ def test_nota_do_servidor_tem_a_traducao_na_tela():
     inglês para trás sem ninguém ver."""
     from pathlib import Path
     dic = (Path(__file__).parents[1] / "web" / "src" / "util" / "idioma_en.ts").read_text(encoding="utf-8")
-    assert f'"{s.NOTA_ESTUDO_MEDO}":' in dic
+    assert f'"{smd.NOTA_ESTUDO_MEDO}":' in dic

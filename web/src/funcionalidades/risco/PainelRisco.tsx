@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRisco } from "../../api/cliente";
 import { PERIODOS, ROTULO, type Metricas, type Periodo, type Risco } from "../../api/tipos";
-import { Chips, Estado, Painel } from "../../componentes/base";
+import { AvisoFerramenta, Chips, Estado, Painel } from "../../componentes/base";
 import { Dispersao, GraficoLinha, type PontoDispersao } from "../../componentes/graficos";
 import { data, num, pct } from "../../util/formato";
 import { tt, useIdioma } from "../../util/idioma";
@@ -21,6 +21,9 @@ const LINHAS: { rotulo: string; f: (m: Metricas) => string; dica: string }[] = [
   { rotulo: tt("CVaR 95% (1 dia)"), f: (m) => pct(m.cvar95, 1), dica: tt("perda média nos 5% piores dias") },
   { rotulo: tt("Beta"), f: (m) => num(m.beta), dica: tt("sensibilidade à referência (1 = anda junto)") },
   { rotulo: tt("Correlação"), f: (m) => num(m.correlacao), dica: tt("com a referência") },
+  { rotulo: tt("Omega"), f: (m) => num(m.omega), dica: tt("ganhos ÷ perdas em torno de zero (acima de 1 = mais ganho que perda)") },
+  { rotulo: tt("Ulcer Index"), f: (m) => pct(m.ulcer, 1), dica: tt("profundidade e duração das quedas juntas (menor é melhor)") },
+  { rotulo: tt("Information Ratio"), f: (m) => num(m.information_ratio), dica: tt("retorno acima da referência por unidade de erro de tracking") },
   { rotulo: tt("Dias positivos"), f: (m) => pct(m.pct_dias_positivos, 0), dica: tt("fração de dias de alta") },
 ];
 
@@ -86,6 +89,9 @@ function Conteudo({ r, p, setP }: { r: Risco; p: P; setP: (p: P) => void }) {
       </div>
       {m?.leitura && <div className="aviso-linha">{m.leitura}</div>}
       <p className="nota">{r.nota}</p>
+      <AvisoFerramenta ferramenta="FinceptTerminal">
+        {t("Omega, Ulcer Index e Information Ratio descrevem o passado com regras fixas — não são recomendação de investimento.")}
+      </AvisoFerramenta>
     </>
   );
 }

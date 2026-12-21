@@ -9,7 +9,7 @@ from conftest import criar_conta, logar
 from analisegrafica.analise import tendencia_macro as tm
 from analisegrafica.api import servicos_macro as sm
 from analisegrafica.api.app import criar_app
-from analisegrafica.dados import barras_lote as bl, fred, stablecoins
+from analisegrafica.dados import barras_lote as bl, bcb, fred, stablecoins
 
 
 def _serie(valores, inicio="2023-01-02"):
@@ -69,6 +69,7 @@ def test_rota_com_uma_fonte_fora(monkeypatch):
         return {"close": c}
     monkeypatch.setattr(bl, "barras", barras)
     monkeypatch.setattr(fred, "serie", lambda c: (_ for _ in ()).throw(RuntimeError("fora do ar")))
+    monkeypatch.setattr(bcb, "serie", lambda c: serie)      # BCB (meta Selic) no ar, sem rede
     monkeypatch.setattr(stablecoins, "total", lambda: serie * 1e9)
     sm.tendencia_macro.limpar()
     criar_conta("cliente", email="cliente@example.com")
@@ -79,6 +80,7 @@ def test_rota_com_uma_fonte_fora(monkeypatch):
     j = r.json()
     por_id = {i["id"]: i for i in j["itens"]}
     assert por_id["spx"]["ok"] and por_id["spx"]["longo"] == "alta" and por_id["stable"]["ok"]
+    assert por_id["selic"]["ok"] and por_id["selic"]["longo"] == "alta"                # BCB no ar
     assert not por_id["hy"]["ok"] and por_id["hy"]["motivo"] == "fonte fora agora"     # só o FRED ficou sem dado
     assert any("FRED" in a for a in j["avisos"])
     assert por_id["cobre_ouro"]["ultimo"] == pytest.approx(1000.0)

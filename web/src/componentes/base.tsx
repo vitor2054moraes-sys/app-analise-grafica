@@ -60,6 +60,24 @@ export function Numero({ rotulo, valor, ref_, dica }: { rotulo: string; valor: R
   );
 }
 
+/** Aviso padrão de uma função trazida de ferramentas externas (sessão 43): "Fonte: ferramenta" + é
+ *  estimativa estatística, NÃO indicação de investimento real (princípio 5). `ferramenta` cita a inspiração
+ *  — o recurso é reescrito do zero, nenhum código copiado (a licença AGPL da origem não permite copiar para a
+ *  nossa MIT); `fonte` cita os dados; `children` troca a frase final quando o painel precisa de algo mais específico. */
+export function AvisoFerramenta({ ferramenta, fonte, children }: { ferramenta?: string; fonte?: string; children?: ReactNode }) {
+  const { t } = useIdioma();
+  return (
+    <p className="nota aviso-fonte" role="note">
+      <span className="selo">{t("Ferramenta")}</span>
+      <span>
+        {ferramenta ? t("Recurso inspirado em {ferramenta} e reescrito aqui (nenhum código copiado).", { ferramenta }) + " " : ""}
+        {fonte ? t("Dados: {fonte}. ", { fonte }) : ""}
+        {children ?? t("Estimativa estatística sobre dados públicos — não é indicação de investimento real.")}
+      </span>
+    </p>
+  );
+}
+
 /** Alterna gráfico ⇄ tabela (regra dataviz: todo gráfico tem tabela). */
 export function useAlternarTabela(): [boolean, ReactNode] {
   const { t } = useIdioma();

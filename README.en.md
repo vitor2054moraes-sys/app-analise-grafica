@@ -120,4 +120,5 @@ The 2FA QR code is an in-house implementation, checked against a reference libra
 
 ## License
 [MIT](LICENSE). Third-party code in `analisegrafica/dados/terceiros/` keeps its own license (also MIT, `LICENSE-trader-skill`).
-Market data stays under each source's terms (see above).
+The intro page fonts, Source Serif 4 and Libre Franklin, are under the SIL Open Font License 1.1
+(`web/src/funcionalidades/apresentacao/fontes/OFL-SourceSerif4.txt` and `OFL-LibreFranklin.txt`). Market data stays under each source's terms (see above).

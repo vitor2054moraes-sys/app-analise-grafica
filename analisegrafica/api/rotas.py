@@ -17,8 +17,11 @@ from ..relatorio import relatorio_carteira as rel_md
 from . import servicos as s
 from . import servicos_alertas as sa
 from . import servicos_cripto as sc
+from . import servicos_liquidez as sl
 from . import servicos_macro as sm
+from . import servicos_medo as smd
 from . import servicos_rastreador as sr
+from . import servicos_setups as ss
 from .papeis import papel
 
 Periodo = Literal["10a", "5a", "1a", "6m", "1m", "1s", "1d"]
@@ -122,12 +125,12 @@ async def risco(ticker: str, drawdown: Periodo = "1a"):
 
 @ativos.get("/medo", summary="Medo × ganância do mercado sobre o ativo (0–100)")
 async def medo(ticker: str):
-    return await run_in_threadpool(s.medo, ticker)
+    return await run_in_threadpool(smd.medo, ticker)
 
 
 @ativos.get("/medo/estudo", summary="O que aconteceu depois das entradas em medo extremo ou ganância extrema (× um dia qualquer)")
 async def medo_estudo(ticker: str):
-    return await run_in_threadpool(s.medo_estudo, ticker)
+    return await run_in_threadpool(smd.medo_estudo, ticker)
 
 
 @ativos.get("/eventos", summary="Eventos nos próximos 30 dias, com contagem regressiva")
@@ -391,12 +394,12 @@ async def carteira_alerta_medo(cid: str, pedido: PedidoAlertaMedo, request: Requ
 
 @carteira.get("/{cid}/medo", summary="Medo × ganância diário de cada ativo da carteira (0 = medo extremo, 100 = ganância extrema)")
 async def carteira_medo(cid: str, request: Request):
-    return await run_in_threadpool(s.medo_carteira, _uid(request), cid)
+    return await run_in_threadpool(smd.medo_carteira, _uid(request), cid)
 
 
 @carteira.get("/{cid}/medo/estudo", summary="O que aconteceu depois das entradas nos extremos, com os ativos da carteira juntos")
 async def carteira_medo_estudo(cid: str, request: Request):
-    return await run_in_threadpool(s.medo_estudo_carteira, _uid(request), cid)
+    return await run_in_threadpool(smd.medo_estudo_carteira, _uid(request), cid)
 
 
 alertas = APIRouter(prefix="/api/alertas", tags=["alertas"], dependencies=[papel("usuario")])
@@ -493,45 +496,45 @@ class PedidoTeste(BaseModel):
 
 @setups_cat.get("/catalogo", summary="Setups clássicos, vocabulário do Laboratório e regras de execução")
 async def setups_catalogo():
-    return await run_in_threadpool(s.setups_catalogo)
+    return await run_in_threadpool(ss.setups_catalogo)
 
 
 @ativos.get("/setups", summary="Todos os setups no ativo: métricas, teste contra o acaso e o que está armado hoje")
 async def setups(ticker: str, escala: Escala = "diario", anos: int = Query(10, ge=2, le=10),
                  custo: float | None = Query(None, ge=0, le=2)):
-    return await run_in_threadpool(s.setups, ticker, escala, anos, custo)
+    return await run_in_threadpool(ss.setups, ticker, escala, anos, custo)
 
 
 @ativos.post("/setups/testar", dependencies=[Depends(exigir_app)], summary="Laboratório: testa um modelo próprio")
 async def setups_testar(ticker: str, pedido: PedidoTeste):
-    return await run_in_threadpool(s.setup_testar, ticker, pedido.spec, pedido.lado, pedido.escala, pedido.anos,
+    return await run_in_threadpool(ss.setup_testar, ticker, pedido.spec, pedido.lado, pedido.escala, pedido.anos,
                                    pedido.custo)
 
 
 @ativos.get("/setups/{id_}", summary="Um setup: curva de capital × buy & hold, operações e marcações no gráfico")
 async def setup_detalhe(ticker: str, id_: str, lado: Lado = "compra", escala: Escala = "diario",
                         anos: int = Query(10, ge=2, le=10), custo: float | None = Query(None, ge=0, le=2)):
-    return await run_in_threadpool(s.setup_detalhe, ticker, id_, lado, escala, anos, custo)
+    return await run_in_threadpool(ss.setup_detalhe, ticker, id_, lado, escala, anos, custo)
 
 
 @ativos.get("/liquidez", summary="Liquidez nos 7 períodos: volume financeiro, impacto (Amihud), spread estimado, capacidade")
 async def liquidez(ticker: str):
-    return await run_in_threadpool(s.liquidez, ticker)
+    return await run_in_threadpool(sl.liquidez, ticker)
 
 
 @ativos.get("/liquidez/mapa", summary="Mapa de liquidez: volume negociado por faixa de preço ao longo do tempo")
 async def mapa_liquidez(ticker: str, periodo: Periodo = "6m"):
-    return await run_in_threadpool(s.mapa_liquidez, ticker, periodo)
+    return await run_in_threadpool(sl.mapa_liquidez, ticker, periodo)
 
 
 @ativos.get("/regioes", summary="Regiões de liquidez: onde o preço mais negociou (nós de alto volume) e os vazios entre elas")
 async def regioes_liquidez(ticker: str, meses: int = Query(6, description="janela do perfil em meses: 3, 6 ou 12")):
-    return await run_in_threadpool(s.regioes_liquidez, ticker, meses)
+    return await run_in_threadpool(sl.regioes_liquidez, ticker, meses)
 
 
 @ativos.get("/regioes/estudo", summary="O que aconteceu depois de chegar às regiões e aos vazios, contra um nível qualquer (10 anos)")
 async def regioes_estudo(ticker: str, meses: int = Query(6, description="janela do perfil em meses: 3, 6 ou 12")):
-    return await run_in_threadpool(s.regioes_estudo, ticker, meses)
+    return await run_in_threadpool(sl.regioes_estudo, ticker, meses)
 
 
 @ativos.get("/analogos", summary="Movimentos parecidos: outros ativos (e o passado do próprio) que já fizeram o mesmo "
@@ -548,12 +551,12 @@ async def gestao_risco(ticker: str):
 
 @ativos.get("/iguais", summary="Topos e fundos iguais: regiões candidatas de stops (de pé e tocados na janela)")
 async def topos_fundos_iguais(ticker: str, meses: int = Query(6, description="janela em meses: 3, 6 ou 12")):
-    return await run_in_threadpool(s.topos_fundos_iguais, ticker, meses)
+    return await run_in_threadpool(sl.topos_fundos_iguais, ticker, meses)
 
 
 @ativos.get("/iguais/estudo", summary="O que aconteceu depois de chegar a topos e fundos iguais (10 anos), contra o acaso")
 async def topos_fundos_iguais_estudo(ticker: str, meses: int = Query(6, description="janela em meses: 3, 6 ou 12")):
-    return await run_in_threadpool(s.topos_fundos_iguais_estudo, ticker, meses)
+    return await run_in_threadpool(sl.topos_fundos_iguais_estudo, ticker, meses)
 
 
 @ativos.get("/squeeze", summary="Possibilidade de short squeeze e de long squeeze: as condições de hoje (não é probabilidade)")

@@ -847,6 +847,56 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 - **Guia por conta (mesmo pedido):** a marca "já viu o guia" saiu do navegador e foi para a conta (`usuarios.guia_visto_em`,
   `POST /api/conta/guia`).
 
+### ADR-43 — Apresentação antes da entrada (20/12/2026)
+- **Pedido:** "uma atualização de design, onde tem uma apresentação com um site, com motion, … no início deles", em formato
+  de mini-site e "toda vez que o app abrir"; "como um designer faz, … com todo o motion" e o texto sem ficar simplista.
+- **Onde:** `web/src/funcionalidades/apresentacao/` (`Apresentacao.tsx` + `apresentacao.css`, tudo com o prefixo `.ap-`).
+  `App` começa com `apresentacao = true` e só depois cai na entrada; a consulta da sessão já corre por trás. A sessão que
+  cai depois volta para a ENTRADA, não para a apresentação. Entrar troca de tela com View Transition (`trocarComTransicao`,
+  `flushSync`); sem suporte ou com "reduzir movimento", troca direto.
+- **Conteúdo:** só fatos publicados (README, `defesa_tecnica.md`, `funcionalidades.md`, bilhetes 03 e 05): 2 de 75 figuras,
+  as 6 aparentes sem correção, IFR 2 p 0,036 → q 0,90, AUC 0,51. Toda ilustração com número diz "dados de demonstração"
+  (saldos fictícios nas 7 janelas, o 62 do medo). Nenhuma captura de tela (as de `docs/imagens/` são da cópia pública).
+- **Movimento sem dependência:** CSS + Web Animations. As correntes são `translateX` em SVG (compositor), paradas fora da
+  tela e com a aba escondida; o mergulho do peixe pequeno é um WAAPI com uma curva por trecho; o cardume e os números são estados
+  por rolagem (IntersectionObserver). `prefers-reduced-motion` desliga laços, mergulho e transições (tudo já pousado).
+- **Fonte:** Archivo variável (SIL OFL 1.1, `fontes/OFL.txt`), recorte latino de 90 kB servido pelo próprio app (a CSP só
+  aceita `font-src 'self'`) e pré-carregado no `index.html` (sem isso o título trocava de largura no meio da abertura).
+  O eixo de largura acompanha o prazo: 1 dia estreito (62%) a 10 anos largo (125%). O resto do app segue na fonte do sistema.
+- **Marca:** `MARCA` no topo do componente (e o rodapé) é o que a cópia pública troca.
+- *Movimento e fonte substituídos pelo ADR-44 (sessão 45).*
+
+### ADR-44 — O mar da apresentação em WebGL, fontes de texto e movimento mais fluido (20/12/2026)
+- **Pedido:** "Deixe mais fluido, coloque fontes mais profissionais, o mar que vc quis representar no analisegrafica ficou muito
+  simples deixe o mais realista para o design."
+- **O mar (`mar.ts`):** um shader de tela cheia em WebGL 1, sem biblioteca. A cor da água vem da absorção por canal
+  (`exp(-k·z)`, o vermelho some primeiro), com a superfície vista de baixo, raios de luz, partículas em quatro distâncias,
+  cáusticas e vinheta. O tubarão e o peixe pequeno são uma textura desenhada pelo `Path2D` (`formas.ts`: o canal R é o tubarão,
+  o G a app, o B a sombra e o A a cobertura) e iluminada no shader: o dorso pega a luz, a barriga clara fica na sombra, o
+  rabo balança por distorção da textura e a distância vira neblina. As partículas de cada profundidade correm na direção do
+  saldo de DEMONSTRAÇÃO da janela da régua (direita = comprador). A legenda diz isso e diz "dados de demonstração".
+- **Custo e falhas:** `mar.ts` e a própria apresentação são pedaços carregados sob demanda (`import()` e `React.lazy`), e o
+  pacote principal ficou abaixo do aviso de 500 kB. `trocarComTransicao` mudou para `transicao.ts`, porque o `App` só precisa
+  dela. A tela usa no máximo 1,5 de densidade e 1,9 milhão de pixels. O laço `requestAnimationFrame` para fora da tela e com
+  a aba escondida. Sem WebGL, ou se o contexto cair, a tela mostra a versão parada (gradiente em CSS + o tubarão em SVG).
+  `destruir()` não chama `loseContext`, porque o StrictMode monta duas vezes. Com "reduzir movimento", o mar desenha um
+  quadro parado e nenhuma animação roda.
+- **Fluidez:** a profundidade da rolagem e o ponteiro chegam por interpolação. As barras e as entradas usam uma mola
+  amortecida em `linear()` (ζ 0,78). As seções surgem por animação ligada à rolagem (`animation-timeline: view()`, dentro de
+  `@supports`), e o título entra por palavra (WAAPI). A barra do topo tem três estados: transparente no topo, vidro escuro
+  quando há água por baixo dela (o herói, a correção e o fecho) e papel sobre as seções claras. Um IntersectionObserver
+  cuida disso, observando a faixa da própria barra.
+- **Fontes:** Source Serif 4 nos títulos (variável, opsz 8–60, peso 200–900, 122 kB) e Libre Franklin no texto (peso 100–900,
+  29 kB; a gótica das páginas de jornal e de finanças). As duas são SIL OFL 1.1, em recorte latino do Google Fonts sem
+  modificação, com as licenças em `fontes/OFL-*.txt`. A IBM Plex Sans entrou e saiu na mesma sessão: a skill impeccable a
+  lista entre as fontes-padrão de interface gerada, que não dizem nada sobre o produto.
+  São servidas pelo próprio app (a CSP só aceita `font-src 'self'`) e pré-carregadas no `index.html`. A Archivo saiu, e o
+  resto do app segue na fonte do sistema.
+- **Índice dos instrumentos sem número:** os "01"…"06" saíram, porque a ordem não diz nada (regra de acabamento da
+  impeccable).
+- **Texto:** palavras de 1–2 letras ficam presas à seguinte por espaço sem quebra (`amarrar`), para nenhuma linha terminar
+  em "o" ou "e". Os nomes do quadro de mercados usam `overflow: clip`, porque `hidden` tirava a nota da linha de base.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -895,3 +945,5 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | a lista "Moedas" do topo | `analisegrafica/dados/catalogo.MOEDAS` (+ `REVISADO_MOEDAS`); símbolos e casas em `ativos.SIMBOLOS`/`casas_preco` e, na tela, `util/formato.ts` (os dois iguais) |
 | o que muda quando o ativo é da B3 (fuso, fechamento, referência, moeda) | `analisegrafica/ativos.Ativo` (`eh_b3`, `fuso`, `fechamento`, `moeda`, `benchmark`); na tela, `moedaDe`/`precoEm` em `web/src/util/formato.ts` |
 | o segundo fator e os códigos de recuperação (quantos, formato, quem é obrigado) | `analisegrafica/acesso/recuperacao.py` (`QUANTOS`, `novo_codigo`) e `contas.precisa_2fa`; tela `web/src/funcionalidades/acesso/SegundoFator.tsx` |
+| a apresentação (textos, números de demonstração, movimento) | `web/src/funcionalidades/apresentacao/Apresentacao.tsx` → `CAMADAS`, `PASSOS`, `INSTRUMENTOS`, `MERCADOS`, `REGRAS`, `MARCA`; estilo e movimento em `apresentacao.css` (prefixo `.ap-`); textos novos com a tradução em `idioma_en.ts` |
+| o mar da apresentação (água, luz, tubarão, onde ele fica) | `apresentacao/mar.ts` (o shader e a textura); as formas em `formas.ts`; posição e tamanho do tubarão em `animarMar` (`Apresentacao.tsx`) e, sem WebGL, `.ap-mar-parado` no CSS |

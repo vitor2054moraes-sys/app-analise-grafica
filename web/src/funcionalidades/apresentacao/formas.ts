@@ -1,0 +1,25 @@
+// As formas do tubarão e do peixe pequeno (sessão 45). Ficam à parte de mar.ts para a versão parada (sem WebGL) não puxar o shader
+// para o pacote principal: o mar carrega sob demanda.
+// Desenho próprio (tubarão-galha de perfil, nadando para a esquerda na tela; a textura tem o focinho à direita).
+// Coordenadas da textura: 1024 × 512.
+export const TUBARAO =
+  "M990 262C980 248 958 232 920 219C880 206 800 193 708 188C688 152 660 108 634 86" +
+  "C628 124 618 164 602 192C560 196 480 206 420 216C412 204 404 196 395 192C394 204 391 214 382 222" +
+  "C360 226 338 231 318 236C270 212 170 152 92 104C80 96 64 88 58 94C74 122 102 158 122 186" +
+  "C136 210 156 236 176 250C160 270 140 298 126 320C180 298 256 274 318 262C336 264 354 266 372 268" +
+  "C370 276 368 282 364 290C380 284 396 280 412 276C440 282 480 290 520 300C516 310 512 320 508 330" +
+  "C524 320 544 312 565 306C600 314 660 320 735 318C712 352 690 392 660 430C700 405 760 350 792 310" +
+  "C840 302 900 290 935 279C960 272 978 268 990 262Z";
+export const SEGUIDOR =
+  "M652 351C649 345 640 340 622 338C600 336 574 338 548 341C532 338 514 339 500 343C496 346 492 348 488 350" +
+  "C482 346 475 341 467 338C470 344 473 349 476 353C473 358 470 363 467 369C475 365 482 360 488 357" +
+  "C500 362 518 365 540 362C566 364 600 363 628 358C638 357 648 356 654 354C653 353 652 352 652 351Z";
+/** A barriga clara do tubarão (contrassombreamento): do queixo até o pedúnculo, abaixo da linha do flanco. */
+export const BARRIGA =
+  "M968 270C930 268 880 270 830 276C760 284 700 292 640 296C560 298 470 288 400 270C360 262 330 258 310 258" +
+  "L318 265L372 270L520 302C580 312 650 322 735 320L792 312C850 302 900 292 937 281L992 264Z";
+/** A listra escura do peixe pequeno, com a borda clara por cima e por baixo. */
+export const LISTRA = "M648 350C610 348 560 349 520 350C504 351 494 352 486 353";
+export const GUELRAS = [778, 791, 804, 817, 830].map((x, i) => `M${x} ${240 - i * 1.5}C${x - 5} 254 ${x - 5} 270 ${x} ${287 - i * 2}`);
+export const BOCA = "M940 281C925 287 905 291 884 292";
+

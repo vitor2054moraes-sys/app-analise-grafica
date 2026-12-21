@@ -14,6 +14,7 @@ from analisegrafica.acesso import banco, preferencias_email as pe
 from analisegrafica.analise import medo
 from analisegrafica.api import servicos as s
 from analisegrafica.api import servicos_alertas as sa
+from analisegrafica.api import servicos_medo as smd
 from analisegrafica.api.app import criar_app
 
 
@@ -69,7 +70,7 @@ def indice(monkeypatch):
         serie = series[t]
         return {"ticker": t, "serie": serie, "fechamento": serie * 0 + 100.0, "leitura": medo.leitura(serie)}
 
-    monkeypatch.setattr(s, "medo_diario", falso)
+    monkeypatch.setattr(smd, "medo_diario", falso)
     monkeypatch.setattr(sa, "_cotacoes", lambda ts: {t: {"data": "2026-11-06", "preco": 100.0, "anterior": 99.0} for t in ts})
     monkeypatch.setattr(sa, "_barras_diarias", lambda t: pytest.fail("o alerta de medo não pede o histórico de preços"))
     sa._mercado.limpar()

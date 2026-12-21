@@ -149,7 +149,10 @@ def _checar_limites(ip: str, email: str = "") -> None:
     agora = _agora()
     estourou = None
     with banco.transacao() as c:
-        c.execute("DELETE FROM tentativas WHERE quando < ?", (agora - max(LIMITE_IP[1], LIMITE_CONTA[1]),))
+        # Só as chaves DESTE limite: a tabela também guarda os pedidos de código por e-mail ("codigo-email:", janela de
+        # 1 h, preferencias_email.py). Limpar tudo com mais de 10 min zerava aquela conta (auditoria da sessão 44).
+        c.execute("DELETE FROM tentativas WHERE quando < ? AND (chave LIKE 'ip:%' OR chave LIKE 'conta:%')",
+                  (agora - max(LIMITE_IP[1], LIMITE_CONTA[1]),))
         for chave, (n, janela) in _chaves_limite(ip, email):
             if c.execute("SELECT COUNT(*) FROM tentativas WHERE chave = ? AND quando >= ?",
                          (chave, agora - janela)).fetchone()[0] >= n:

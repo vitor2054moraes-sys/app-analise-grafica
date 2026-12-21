@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from analisegrafica import ambiente, ativos
 from analisegrafica.api import servicos
+from analisegrafica.api import servicos_setups
 from analisegrafica.api.app import criar_app
 from conftest import APP, criar_conta, logar
 from test_setups import _passeio
@@ -14,7 +15,7 @@ def cli(monkeypatch):
     df = _passeio(2600, semente=5)
     monkeypatch.setattr(servicos, "ativo", lambda t: ativos.classificar("TST", "EQUITY"))
     monkeypatch.setattr(servicos, "_diario", lambda t: df)
-    servicos._setups_avaliados.limpar()
+    servicos_setups._setups_avaliados.limpar()
     servicos.anatomia.limpar()
     criar_conta("cliente", email="cliente@example.com")
     criar_conta("admin")

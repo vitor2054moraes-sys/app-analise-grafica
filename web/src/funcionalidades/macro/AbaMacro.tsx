@@ -4,7 +4,7 @@
 // neutras); a tabela É o gráfico (o mini gráfico de cada linha é apoio, com os números ao lado).
 import { useTendenciaMacro } from "../../api/cliente";
 import type { EstadoTendencia, ItemMacro, TendenciaMacro } from "../../api/tipos";
-import { Estado, Painel } from "../../componentes/base";
+import { AvisoFerramenta, Estado, Painel } from "../../componentes/base";
 import { data, dinheiro, preco } from "../../util/formato";
 
 const ESTADO: Record<EstadoTendencia, { icone: string; rotulo: string }> = {
@@ -131,6 +131,7 @@ export function AbaMacro() {
                 </table>
               </div>
               <p className="nota">{d.nota} Fontes: {d.fonte}.</p>
+              <AvisoFerramenta ferramenta="FinceptTerminal" />
             </>
           );
         }}

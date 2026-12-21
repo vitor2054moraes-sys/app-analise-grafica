@@ -6,6 +6,7 @@ import { ProvedorDica, teclasDeGrupo } from "./componentes/base";
 import { tt, useIdioma } from "./util/idioma";
 import { LimiteErro } from "./componentes/LimiteErro";
 import { CHAVE_RECUPERACAO, Entrada, Logo, Pendencias } from "./funcionalidades/acesso/Entrada";
+import { trocarComTransicao } from "./funcionalidades/apresentacao/transicao";
 import { MinhaConta } from "./funcionalidades/acesso/MinhaConta";
 import { Cabecalho } from "./funcionalidades/ativo/Cabecalho";
 import { PainelCapital } from "./funcionalidades/capital/PainelCapital";
@@ -25,6 +26,8 @@ import { AvisoAlertas, PaginaAlertas, useAvisosNovos } from "./funcionalidades/a
 import { PainelEmailAlertas } from "./funcionalidades/alertas/EmailAlertas";
 import { AvisoRastreadorNaTela, PainelAvisosRastreador, useAvisosRastreadorNovos } from "./funcionalidades/rastreador/Salvos";
 
+// sessão 45: a apresentação (a 1ª tela) vem num pacote próprio — o mar, o CSS e as fontes não pesam no app logado
+const Apresentacao = lazy(() => import("./funcionalidades/apresentacao/Apresentacao").then((m) => ({ default: m.Apresentacao })));
 // sessão 22 (revisão ECC): cada aba é baixada só quando abre — o pacote único tinha ~795 kB, até na tela de entrada
 const AbaAdmin = lazy(() => import("./funcionalidades/admin/AbaAdmin").then((m) => ({ default: m.AbaAdmin })));
 const AbaAgenda = lazy(() => import("./funcionalidades/agenda/AbaAgenda").then((m) => ({ default: m.AbaAgenda })));
@@ -86,8 +89,14 @@ export default function App() {
     window.addEventListener(EVENTO_SEM_SESSAO, voltar);
     return () => window.removeEventListener(EVENTO_SEM_SESSAO, voltar);
   }, [qc]);
+  // 20/12/2026 (pedido do usuário): a apresentação abre TODA VEZ que o app abre, antes da entrada. Enquanto ela está na
+  // tela, a consulta da sessão já corre por trás; a sessão que cai depois NÃO volta para cá (volta para a entrada).
+  const [apresentacao, setApresentacao] = useState(true);
+  const entrar = useCallback(() => trocarComTransicao(() => setApresentacao(false)), []);
   const { t } = useIdioma();
   const u = auth.data?.usuario;
+  // enquanto o pacote chega (milissegundos, no mesmo computador), um fundo da cor do mar — sem piscar branco
+  if (apresentacao) return <Suspense fallback={<div style={{ minHeight: "100svh", background: "#0b3a66" }} />}><Apresentacao entrar={entrar} /></Suspense>;
   if (auth.isLoading) return <div className="entrada"><div className="carregando">{t("Carregando…")}</div></div>;
   if (auth.error) return <div className="entrada"><div className="erro" role="alert">{t("Não foi possível falar com o servidor do app.")}</div></div>;
   if (!u) return <Entrada primeiroAcesso={!!auth.data?.primeiro_acesso} />;

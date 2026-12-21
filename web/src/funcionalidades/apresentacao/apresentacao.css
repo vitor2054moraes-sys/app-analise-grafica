@@ -1,0 +1,429 @@
+/* Apresentação (20/12/2026; sessão 45) — o mini-site que abre antes da entrada. Tudo com o prefixo .ap- para não vazar no app.
+   Mundo: o mar (mar.ts, WebGL) no herói e no fecho; no meio, o papel e a tinta do próprio app (tokens.css), o azul e o
+   vermelho de compra/venda só dentro de dado. Tipografia: Source Serif 4 nos títulos (o tom de relatório de pesquisa) e
+   Libre Franklin no texto, nos rótulos e nos números (a gótica das páginas de jornal e de finanças; algarismos tabulares).
+   Movimento: o momento autoral é a abertura (a luz sobe e o tubarão sai da neblina); o resto acompanha a rolagem — com
+   linha do tempo de rolagem (animation-timeline) onde o navegador tem, e sem nada onde não tem. Laços só no canvas e em
+   transform, parados fora da tela; "reduzir movimento" deixa tudo parado e já pousado. */
+
+/* Source Serif 4 (Adobe, SIL OFL 1.1, ver fontes/OFL-SourceSerif4.txt) e Libre Franklin (SIL OFL 1.1, ver
+   fontes/OFL-LibreFranklin.txt), servidas pelo próprio app (a CSP só aceita fonte de 'self'). Os arquivos são os recortes
+   latinos do Google Fonts, sem alteração: Source Serif com os eixos de tamanho ótico (8–60) e peso (200–900); Franklin com
+   peso (100–900). */
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("./fontes/SourceSerif4-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: fallback;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Libre Franklin";
+  src: url("./fontes/LibreFranklin-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: fallback;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+.ap {
+  --ap-serifa: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --ap-texto: "Libre Franklin", system-ui, "Segoe UI", Roboto, sans-serif;
+  --ap-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  /* mola amortecida (ζ 0,78): passa 2% do alvo e assenta; gerada por amostragem, sem biblioteca */
+  --ap-mola: linear(0, 0.0377, 0.1288, 0.2472, 0.3744, 0.4982, 0.6113, 0.7097, 0.792, 0.8583, 0.9099, 0.9488, 0.9768,
+    0.996, 1.0084, 1.0156, 1.0191, 1.0199, 1.019, 1.0172, 1.0148, 1.0122, 1.0098, 1.0076, 1.0056, 1.004, 1.0027, 1.0017,
+    1.001, 1.0004, 1.0001, 0.9998, 1);
+  --ap-barra: 64px;
+  --ap-margem: clamp(1.25rem, 4vw, 3rem);
+  --ap-calha: clamp(7.25rem, 10vw, 9.75rem);
+  /* a água: tintas sobre o mar (mesmas nos dois temas — o mar não muda com o tema) */
+  --ap-agua-tinta: #f1f6fa;
+  --ap-agua-tinta-2: rgb(226 236 244 / 0.84);
+  --ap-agua-apagado: rgb(205 220 232 / 0.7);
+  --ap-agua-linha: rgb(214 230 242 / 0.22);
+  --ap-compra-agua: #9ccbff;
+  --ap-venda-agua: #ffaba6;
+  --ap-abismo: #020a15;
+  --ap-oceano: #0b3360;
+  position: relative;
+  font-family: var(--ap-texto);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--tinta);
+  background: var(--pagina);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root:has(.ap) { scrollbar-color: color-mix(in oklab, var(--tinta) 28%, transparent) var(--pagina); }
+.ap ::selection { background: color-mix(in oklab, var(--marca) 26%, transparent); }
+.ap :focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; }
+/* reset sem especificidade: as classes .ap-… sempre vencem */
+:where(.ap) :where(h1, h2, h3, p, ul, ol, figure) { margin: 0; }
+:where(.ap) :where(ul, ol) { padding: 0; list-style: none; }
+.ap .num { font-variant-numeric: tabular-nums lining-nums; }
+.ap-apagado { color: var(--apagado); }
+.ap-so-leitor {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap;
+  clip: rect(0 0 0 0); clip-path: inset(50%);
+}
+.ap-sentinela { position: absolute; top: 0; left: 0; width: 1px; height: 12px; pointer-events: none; }
+
+/* ------------------------------------------------------------------ barra: clara sobre a água, papel depois dela */
+.ap-barra {
+  position: sticky; top: 0; z-index: 30; height: var(--ap-barra);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0 var(--ap-margem);
+  color: var(--ap-agua-tinta);
+  background: linear-gradient(rgb(1 8 18 / 0.5), rgb(1 8 18 / 0)) border-box no-repeat;   /* sem repetir por baixo da borda */
+  border-bottom: 1px solid transparent;
+  transition: background-color .45s var(--ap-saida), color .45s var(--ap-saida), border-color .45s var(--ap-saida);
+}
+.ap-barra:not([data-estado="topo"]) { -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+.ap-barra[data-estado="agua"] { background: rgb(3 14 28 / 0.58); border-bottom-color: rgb(214 230 242 / 0.1); }
+.ap-barra[data-estado="papel"] { color: var(--tinta); background: color-mix(in oklab, var(--pagina) 86%, transparent); border-bottom-color: var(--borda); }
+.ap-marca { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1rem; letter-spacing: -0.005em; }
+.ap-barra-acoes { display: flex; align-items: center; gap: .75rem; }
+.ap-idioma { display: inline-flex; padding: 2px; border: 1px solid color-mix(in oklab, currentColor 30%, transparent); border-radius: 999px; }
+.ap-idioma button {
+  height: 28px; min-width: 38px; padding: 0 .5rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: transparent; color: inherit; opacity: .78;
+  font: 500 .75rem/1 var(--ap-texto); letter-spacing: .06em;
+  transition: background-color .25s var(--ap-saida), color .25s var(--ap-saida), opacity .25s var(--ap-saida);
+}
+.ap-idioma button:hover { opacity: 1; }
+.ap-idioma button[aria-pressed="true"] { opacity: 1; color: #08203c; background: var(--ap-agua-tinta); }
+.ap-barra[data-estado="papel"] .ap-idioma button[aria-pressed="true"] { color: var(--pagina); background: var(--tinta); }
+.ap-barra-entrar { background: var(--ap-agua-tinta); color: #08203c; }
+.ap-barra[data-estado="papel"] .ap-barra-entrar { background: var(--marca); color: var(--marca-sobre); }
+
+/* ------------------------------------------------------------------ botões */
+.ap-botao {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6em;
+  height: 52px; padding: 0 1.5rem; border: 1px solid transparent; border-radius: 999px; cursor: pointer;
+  font: 500 1rem/1 var(--ap-texto); letter-spacing: .005em; text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .3s var(--ap-saida), border-color .3s var(--ap-saida), color .3s var(--ap-saida), transform .14s ease-out;
+}
+.ap-botao:active { transform: scale(.98); }
+.ap-claro { background: var(--ap-agua-tinta); color: #08203c; }
+.ap-claro:hover { background: #ffffff; }
+.ap-fantasma-agua { background: transparent; color: var(--ap-agua-tinta); border-color: rgb(226 236 244 / 0.34); }
+.ap-fantasma-agua:hover { background: rgb(226 236 244 / 0.08); border-color: rgb(226 236 244 / 0.6); }
+.ap-pequeno { height: 36px; padding: 0 1.05rem; font-size: .9375rem; }
+.ap-seta { flex: none; transition: transform .35s var(--ap-mola); }
+@media (hover: hover) { .ap-botao:hover .ap-seta { transform: translateX(4px); } }
+.ap :focus-visible:where(.ap-claro, .ap-fantasma-agua, .ap-heroi *, .ap-fecho *) { outline-color: var(--ap-agua-tinta); }
+
+/* ------------------------------------------------------------------ abertura: o mar */
+.ap-heroi {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: max(600px, 100svh); margin-top: calc(-1 * var(--ap-barra));
+  display: flex; flex-direction: column; justify-content: center;
+  color: var(--ap-agua-tinta);
+  /* sem WebGL (e no primeiro quadro, antes do canvas): o mesmo mar, parado, em CSS */
+  background:
+    radial-gradient(70% 55% at 76% -8%, rgb(120 196 232 / 0.55), transparent 70%),
+    linear-gradient(180deg, #3f87b4 0%, #155a8c 18%, #0b3a66 42%, #062448 66%, #031329 86%, #020a17 100%);
+}
+.ap-mar { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s var(--ap-saida); }
+.ap-heroi[data-mar="pronto"] .ap-mar { opacity: 1; }
+.ap-mar-parado { position: absolute; z-index: -1; right: 2%; top: 44%; width: min(58%, 860px); height: auto; fill: #193650; opacity: .8; }
+.ap-heroi::after {   /* um véu à esquerda, atrás do texto: o contraste não depende de onde cai o raio de luz */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgb(1 10 22 / 0.42) 0%, rgb(1 10 22 / 0.18) 38%, transparent 62%);
+}
+
+.ap-heroi-texto {
+  position: relative; z-index: 1; will-change: transform, opacity;
+  padding: calc(var(--ap-barra) + clamp(2rem, 6vh, 4.5rem)) var(--ap-margem) clamp(5.5rem, 14vh, 9rem) calc(var(--ap-margem) + var(--ap-calha));
+}
+.ap-titulo {
+  max-width: 11.5ch;
+  font-family: var(--ap-serifa); font-optical-sizing: auto;
+  font-size: clamp(3rem, min(7.4vw, 12svh), 6rem); line-height: .98;
+  font-weight: 500; letter-spacing: -0.024em; text-wrap: balance;
+  color: var(--ap-agua-tinta);
+}
+.ap-palavra { display: inline-block; will-change: transform, opacity, filter; }
+.ap-lide {
+  margin-top: clamp(1.4rem, 2.8vh, 2rem); max-width: 44ch;
+  font-size: clamp(1.0625rem, 1.2vw, 1.21875rem); line-height: 1.6; color: var(--ap-agua-tinta-2); text-wrap: pretty;
+}
+.ap-acoes { margin-top: clamp(1.75rem, 3.8vh, 2.5rem); display: flex; flex-wrap: wrap; gap: .75rem; }
+
+/* a régua de profundidade: as 7 janelas, na escala do log dos dias */
+.ap-sonda {
+  --topo: 15%; --base: 9%;
+  position: absolute; z-index: 1; left: var(--ap-margem); top: var(--topo); bottom: var(--base); width: calc(var(--ap-calha) - 1.5rem);
+  border-left: 1px solid var(--ap-agua-linha);
+}
+.ap-sonda li {
+  position: absolute; left: 0; top: calc(var(--pos) * 100%); transform: translateY(-50%);
+  display: grid; gap: 2px; padding-left: 14px;
+  font-size: .78125rem; line-height: 1.15; white-space: nowrap;
+}
+.ap-sonda li::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 1px; background: var(--ap-agua-tinta); opacity: .55; }
+.ap-sonda-prazo { color: var(--ap-agua-tinta-2); font-weight: 500; }
+.ap-sonda-saldo { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; letter-spacing: .01em; }
+.ap-sonda li[data-lado="compra"] .ap-sonda-saldo { color: var(--ap-compra-agua); }
+.ap-sonda li[data-lado="venda"] .ap-sonda-saldo { color: var(--ap-venda-agua); }
+.ap-seta-lado { flex: none; }
+
+.ap-heroi-legenda {
+  position: absolute; z-index: 1; left: calc(var(--ap-margem) + var(--ap-calha)); right: var(--ap-margem); bottom: 1rem; max-width: 70ch;
+  font-size: .75rem; line-height: 1.5; color: var(--ap-agua-apagado); text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------ seções */
+.ap-recipiente { max-width: 1240px; margin: 0 auto; padding: 0 var(--ap-margem); }
+.ap-secao { padding: clamp(5.5rem, 11vw, 9.5rem) 0; scroll-margin-top: var(--ap-barra); }
+.ap-h2 {
+  max-width: 19ch;
+  font-family: var(--ap-serifa); font-optical-sizing: auto;
+  font-size: clamp(2.125rem, 4.3vw, 3.625rem); line-height: 1.04;
+  font-weight: 500; letter-spacing: -0.02em; text-wrap: balance;
+}
+
+/* capital: o texto e o painel das 7 janelas */
+.ap-capital-grade { display: grid; gap: clamp(2.5rem, 6vw, 5rem); align-items: start; }
+@media (min-width: 1000px) { .ap-capital-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.ap-capital-texto .ap-h2 { margin-bottom: 2.25rem; }
+.ap-capital-texto .ap-h2 > span { display: block; }
+.ap-h2-raso { color: var(--apagado); }
+.ap-capital-texto > p { margin-top: 1.25rem; max-width: 60ch; font-size: 1.0625rem; line-height: 1.68; color: var(--tinta-2); text-wrap: pretty; }
+.ap-capital-texto > p.ap-nota { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--borda); font-size: .9375rem; }
+
+.ap-painel {
+  --col-rotulo: 6.75rem; --col-valor: 4.75rem;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; box-shadow: var(--sombra);
+  padding: clamp(1.25rem, 2.4vw, 1.9rem);
+}
+@media (min-width: 1000px) { .ap-painel { position: sticky; top: calc(var(--ap-barra) + 2rem); } }
+.ap-painel h3 { font-family: var(--ap-serifa); font-size: 1.375rem; line-height: 1.2; font-weight: 560; letter-spacing: -0.01em; }
+.ap-painel header p { margin-top: .4rem; max-width: 52ch; font-size: .8125rem; line-height: 1.5; color: var(--apagado); }
+.ap-painel-eixo {
+  display: grid; grid-template-columns: var(--col-rotulo) 1fr 1fr var(--col-valor);
+  margin-top: 1.4rem; font-size: .75rem; color: var(--apagado);
+}
+.ap-painel-eixo span:first-child { grid-column: 2; text-align: right; padding-right: .5rem; }
+.ap-painel-eixo span:last-child { grid-column: 3; padding-left: .5rem; }
+.ap-barras { width: 100%; margin-top: .35rem; border-collapse: collapse; table-layout: fixed; }
+.ap-barras th[scope="row"] {
+  width: var(--col-rotulo); height: 38px; padding: 0; text-align: left; white-space: nowrap;
+  font-size: .875rem; font-weight: 500; color: var(--tinta);
+}
+.ap-trilho-barra { position: relative; height: 38px; padding: 0; }
+.ap-trilho-barra::before { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 1px; background: var(--eixo); }
+.ap-trilho-barra i {
+  position: absolute; top: 50%; height: 14px; margin-top: -7px; transform-origin: left center;
+  transition: transform 1.1s var(--ap-mola) calc(var(--i) * 80ms);
+}
+.ap-trilho-barra i.compra { background: var(--compra); border-radius: 0 4px 4px 0; }
+.ap-trilho-barra i.venda { background: var(--venda); border-radius: 4px 0 0 4px; transform-origin: right center; }
+.ap:not([data-movimento]) .ap-painel:not([data-revelado]) .ap-trilho-barra i { transform: scaleX(0); }
+.ap-valor { width: var(--col-valor); padding: 0; text-align: right; font-size: .875rem; color: var(--tinta); }
+.ap-legenda-painel { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1rem; font-size: .8125rem; color: var(--tinta-2); }
+.ap-legenda-painel span { display: inline-flex; align-items: center; gap: .45rem; }
+.ap-legenda-painel i { width: 10px; height: 10px; border-radius: 3px; }
+.ap-legenda-painel i.compra { background: var(--compra); }
+.ap-legenda-painel i.venda { background: var(--venda); }
+.ap-painel figcaption { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--borda); font-size: .75rem; color: var(--apagado); }
+
+/* correção: a seção no azul do mar fundo, contada pela rolagem */
+.ap-correcao {
+  --ap-tinta-mar: #f1f6fa;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ap-oceano) 86%, var(--marca)) 0%, var(--ap-oceano) 55%, #082a51 100%);
+  color: var(--ap-tinta-mar);
+}
+.ap-correcao ::selection { background: var(--ap-tinta-mar); color: var(--ap-oceano); }
+.ap-correcao :focus-visible { outline-color: var(--ap-tinta-mar); }
+.ap-correcao-grade { display: grid; margin-top: clamp(1.5rem, 4vw, 3rem); }
+@media (min-width: 1000px) { .ap-correcao-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); } }
+.ap-passo { min-height: 72svh; display: flex; align-items: center; }
+.ap-passo p {
+  max-width: 40ch; font-size: clamp(1.125rem, 1.5vw, 1.3125rem); line-height: 1.62; text-wrap: pretty;
+  opacity: .42; transition: opacity .6s var(--ap-saida);
+}
+.ap-passo[data-ativo] p, .ap[data-movimento] .ap-passo p { opacity: 1; }
+.ap-palco-fixo {
+  position: sticky; top: calc(var(--ap-barra) + 3svh); height: calc(100svh - var(--ap-barra) - 6svh);
+  display: flex; flex-direction: column; justify-content: center;
+}
+.ap-contagem { display: flex; align-items: baseline; gap: 1rem; }
+.ap-contagem-n {
+  min-width: 2ch; text-align: end; font-family: var(--ap-serifa); font-optical-sizing: auto;
+  font-size: clamp(3.75rem, 7.4vw, 6rem); line-height: .9; font-weight: 500; letter-spacing: -0.03em;
+}
+.ap-contagem-r { font-size: clamp(1rem, 1.35vw, 1.1875rem); font-weight: 500; color: rgb(241 246 250 / 0.86); animation: ap-sobe .7s var(--ap-saida) both; }
+@keyframes ap-sobe { from { opacity: 0; transform: translateY(10px); } }
+.ap-cardume { display: block; width: 100%; height: auto; max-height: 60svh; margin-top: 1rem; overflow: visible; color: var(--ap-tinta-mar); }
+.ap-grupo { opacity: 0; transition: opacity .8s var(--ap-saida); }
+.ap-grupo[data-visivel] { opacity: 1; }
+.ap-peixinho {
+  fill: currentColor; opacity: .38; transform-box: fill-box; transform-origin: center;
+  transition: opacity .6s var(--ap-saida), transform 1s var(--ap-mola);
+}
+.ap-peixinho[data-e="aceso"] { opacity: 1; transform: scale(1.55); }
+.ap-peixinho[data-e="fica"] { opacity: 1; transform: scale(1.9); }
+.ap-peixinho[data-e="afunda"] {
+  opacity: .12; transform: translateY(52px);
+  transition: opacity .7s var(--ap-saida) calc(var(--i) * 90ms), transform 1.4s var(--ap-saida) calc(var(--i) * 90ms);
+}
+.ap-rotulo-peixe { opacity: 0; transition: opacity .5s var(--ap-saida); }
+.ap-rotulo-peixe[data-visivel] { opacity: 1; transition-delay: .35s; }
+.ap-rotulo-peixe text { fill: currentColor; font-family: var(--ap-texto); font-size: 11.5px; font-weight: 400; animation: ap-sobe .6s var(--ap-saida) both; }
+.ap-rotulo-peixe text.forte { font-size: 12.5px; font-weight: 600; }
+.ap-rotulo-peixe line { stroke: currentColor; stroke-opacity: .6; stroke-width: 1; }
+.ap-palco-legenda { margin-top: 1.75rem; font-size: .8125rem; line-height: 1.5; color: rgb(241 246 250 / 0.8); }
+.ap-auc {
+  max-width: 26ch; margin-top: clamp(3rem, 8vw, 6rem); padding-top: 2rem;
+  border-top: 1px solid rgb(241 246 250 / 0.3);
+  font-family: var(--ap-serifa); font-size: clamp(1.625rem, 2.9vw, 2.5rem); line-height: 1.18; font-weight: 500;
+  letter-spacing: -0.015em; text-wrap: balance;
+}
+@media (max-width: 999.98px) {
+  .ap-correcao-grade { display: flex; flex-direction: column; }
+  .ap-palco { order: -1; position: sticky; top: var(--ap-barra); z-index: 2; background: var(--ap-oceano); }
+  .ap-palco-fixo { position: static; height: auto; padding: .5rem 0 .75rem; }
+  .ap-contagem-n { font-size: 2.5rem; }
+  .ap-cardume { max-height: 24svh; margin-top: .25rem; }
+  .ap-palco-legenda { margin-top: .5rem; font-size: .75rem; }
+  /* o palco ocupa ~40% de cima: cada parágrafo entra abaixo dele */
+  .ap-passo { display: block; min-height: 0; padding: 48svh 0 10svh; }
+}
+
+/* instrumentos: índice editorial em linhas finas, não cartões; sem número, porque a ordem não diz nada */
+.ap-indice { margin-top: clamp(2.5rem, 6vw, 4.5rem); border-bottom: 1px solid var(--borda); }
+.ap-indice li {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem;
+  padding: clamp(1.6rem, 3vw, 2.4rem) 0; border-top: 1px solid var(--borda);
+}
+@media (min-width: 860px) {
+  .ap-indice li { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: baseline; gap: .75rem 2rem; }
+}
+.ap-indice h3 { font-family: var(--ap-serifa); font-size: clamp(1.5rem, 2.6vw, 2.125rem); line-height: 1.1; font-weight: 500; letter-spacing: -0.015em; }
+.ap-indice-corpo p { max-width: 58ch; font-size: 1.0625rem; line-height: 1.66; color: var(--tinta-2); text-wrap: pretty; }
+
+.ap-termo { max-width: 26rem; margin-top: 1.25rem; }
+.ap-termo-escala { position: relative; height: 22px; overflow: clip; overflow-clip-margin: 4px; }   /* a caixa da agulha anda além da escala */
+.ap-termo-faixas { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 2px; }
+.ap-termo-faixas i { flex-basis: 0; border-radius: 2px; }
+.ap-termo-faixas i:first-child { border-radius: 4px 2px 2px 4px; }
+.ap-termo-faixas i:last-child { border-radius: 2px 4px 4px 2px; }
+.ap-termo-agulha { position: absolute; inset: 0; transform: translateX(62%); transition: transform 1.8s var(--ap-mola) .2s; }
+.ap:not([data-movimento]) .ap-termo:not([data-revelado]) .ap-termo-agulha { transform: translateX(50%); }
+.ap-termo-agulha i {
+  position: absolute; left: -1px; top: 0; width: 2px; height: 22px; border-radius: 1px;
+  background: var(--tinta); box-shadow: 0 0 0 2px var(--pagina);
+}
+.ap-termo-leitura { margin-top: .6rem; font-size: .875rem; color: var(--tinta-2); }
+.ap-termo-leitura strong { color: var(--tinta); font-weight: 600; }
+
+.ap-formula { max-width: 100%; margin-top: 1.25rem; overflow-x: auto; }
+.ap-formula code {
+  display: inline-block; padding: .8rem 1rem; white-space: nowrap;
+  font-family: var(--mono); font-size: clamp(.75rem, 3.1vw, .9375rem); line-height: 1;
+  color: var(--tinta); background: var(--superficie); border: 1px solid var(--borda); border-radius: 8px;
+}
+.ap-formula-texto { display: inline-block; vertical-align: bottom; width: 47ch; overflow: hidden; white-space: nowrap; border-right: 2px solid transparent; }
+.ap:not([data-movimento]) .ap-formula:not([data-revelado]) .ap-formula-texto { width: 0; }
+.ap-formula[data-revelado] .ap-formula-texto { animation: ap-digita 2.1s steps(47, end) .15s both, ap-cursor .6s steps(1) .15s 7; }
+@keyframes ap-digita { from { width: 0; } to { width: 47ch; } }
+@keyframes ap-cursor { 50% { border-right-color: var(--marca); } }
+
+/* mercados: nomes grandes em serifa, cada um numa linha fina */
+.ap-mercados { padding-top: 0; }
+.ap-mercados-lista { margin-top: clamp(2.5rem, 6vw, 4.5rem); border-bottom: 1px solid var(--borda); }
+.ap-mercados-lista li {
+  display: grid; align-items: baseline; gap: .35rem 2rem;
+  padding: clamp(.95rem, 1.9vw, 1.45rem) 0; border-top: 1px solid var(--borda);
+}
+@media (min-width: 860px) { .ap-mercados-lista li { grid-template-columns: minmax(0, 1fr) 17rem; } }
+.ap-mercado-nome {
+  display: block; overflow: clip; padding-bottom: .06em;   /* clip, não hidden: a linha de base continua a do texto */
+  font-family: var(--ap-serifa); font-optical-sizing: auto;
+  font-size: clamp(2.25rem, 5.2vw, 4.25rem); line-height: 1.02; font-weight: 450; letter-spacing: -0.028em;
+}
+.ap-mercado-nome > span { display: inline-block; }
+.ap-mercado-nota { max-width: 22rem; font-size: 1rem; color: var(--tinta-2); }
+
+/* regras */
+.ap-regras { padding-top: 0; }
+.ap-regras-lista { display: grid; gap: 2.5rem 2rem; margin-top: clamp(2.5rem, 6vw, 4rem); }
+@media (min-width: 640px) { .ap-regras-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ap-regras-lista { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ap-regras-lista li { padding-top: 1.25rem; border-top: 2px solid var(--tinta); }
+.ap-regras-lista h3 { font-family: var(--ap-serifa); font-size: 1.375rem; line-height: 1.22; font-weight: 560; letter-spacing: -0.01em; }
+.ap-regras-lista p { max-width: 34ch; margin-top: .65rem; font-size: 1rem; line-height: 1.6; color: var(--tinta-2); }
+
+/* fecho: de volta ao mar, agora no fundo — a marca, a frase e Entrar */
+.ap-fecho {
+  position: relative; overflow: hidden; color: var(--ap-agua-tinta);
+  padding: clamp(6rem, 13vw, 10rem) 0 clamp(5rem, 10vw, 8rem);
+  background:
+    radial-gradient(60% 70% at 78% 0%, rgb(64 140 190 / 0.38), transparent 70%),
+    linear-gradient(180deg, #0a3159 0%, #061f3d 45%, var(--ap-abismo) 100%);
+}
+.ap-fecho-marca {
+  display: flex; align-items: center; gap: clamp(.85rem, 1.6vw, 1.35rem);
+  font-family: var(--ap-serifa); font-optical-sizing: auto;
+  font-size: clamp(2.75rem, 7vw, 5.75rem); line-height: 1; font-weight: 500; letter-spacing: -0.03em;
+}
+.ap-fecho-marca svg { flex: none; width: clamp(42px, 6vw, 72px); height: auto; }
+.ap-fecho-frase { max-width: 40ch; margin-top: 1.5rem; text-wrap: balance; font-size: clamp(1.125rem, 1.8vw, 1.5rem); line-height: 1.45; color: var(--ap-agua-tinta-2); }
+.ap-fecho .ap-botao { margin-top: 2.25rem; }
+.ap-rodape {
+  padding: 1.25rem var(--ap-margem) 2rem; background: var(--ap-abismo); color: var(--ap-agua-apagado);
+  border-top: 1px solid rgb(214 230 242 / 0.08); font-size: .75rem; line-height: 1.55;
+}
+
+/* ------------------------------------------------------------------ revelação presa à rolagem */
+/* Onde o navegador tem linha do tempo de rolagem (Chromium, Safari 26), cada bloco sobe enquanto entra na tela, no ritmo
+   da própria rolagem; onde não tem, fica parado e visível. Nada fica escondido à espera de JS. */
+@supports (animation-timeline: view()) {
+  .ap:not([data-movimento]) .ap-surge {
+    animation: ap-surge linear both; animation-timeline: view(); animation-range: entry 0% cover 26%;
+  }
+  .ap:not([data-movimento]) .ap-mercado-nome > span {
+    animation: ap-ergue linear both; animation-timeline: view(); animation-range: entry 10% cover 30%;
+  }
+  /* o parágrafo da correção acende no meio da tela e apaga ao sair: o mesmo que data-ativo, sem degrau */
+  .ap:not([data-movimento]) .ap-passo p {
+    opacity: 1; transition: none;
+    animation: ap-foco linear both; animation-timeline: view(); animation-range: cover 0% cover 100%;
+  }
+}
+@keyframes ap-surge { from { opacity: 0; transform: translateY(2.75rem); } to { opacity: 1; transform: none; } }
+@keyframes ap-ergue { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes ap-foco { 0%, 22% { opacity: .3; } 42%, 58% { opacity: 1; } 78%, 100% { opacity: .3; } }
+
+/* ------------------------------------------------------------------ telas estreitas: o texto em cima, a régua e o tubarão embaixo */
+@media (max-width: 720px) {
+  .ap { --ap-calha: 0px; }
+  .ap-heroi { min-height: max(640px, 100svh); justify-content: flex-start; }
+  .ap-heroi::after { background: linear-gradient(180deg, rgb(1 10 22 / 0.35) 0%, rgb(1 10 22 / 0.12) 45%, transparent 60%); }
+  .ap-heroi-texto { padding: calc(var(--ap-barra) + 1.75rem) var(--ap-margem) 0; }
+  .ap-titulo { font-size: clamp(2.6rem, 11vw, 3.25rem); }
+  .ap-sonda { --topo: 62%; --base: 11%; width: 9rem; }
+  .ap-sonda li { display: flex; gap: .5rem; font-size: .71875rem; }
+  .ap-heroi-legenda { left: var(--ap-margem); bottom: .75rem; font-size: .6875rem; }
+  .ap-barra .ap-pequeno { padding: 0 .85rem; }
+  .ap-mar-parado { right: -42%; top: 66%; width: 100%; }
+}
+
+/* ------------------------------------------------------------------ troca para a entrada (View Transition) */
+/* a apresentação sobe e some mais rápido do que a entrada chega */
+:root.ap-saindo::view-transition-old(root) { animation: ap-vt-sai .3s cubic-bezier(.4, 0, 1, 1) both; }
+:root.ap-saindo::view-transition-new(root) { animation: ap-vt-entra .5s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes ap-vt-sai { to { opacity: 0; transform: translateY(-28px); } }
+@keyframes ap-vt-entra { from { opacity: 0; transform: translateY(18px); } }
+
+/* ------------------------------------------------------------------ reduzir movimento: nada se mexe sozinho */
+@media (prefers-reduced-motion: reduce) {
+  .ap *, .ap *::before, .ap *::after { animation: none !important; transition: none !important; }
+}

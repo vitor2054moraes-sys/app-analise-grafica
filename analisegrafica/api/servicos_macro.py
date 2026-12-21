@@ -8,7 +8,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ..analise import tendencia_macro as tm
-from ..dados import barras_lote as bl, fred, stablecoins
+from ..dados import barras_lote as bl, bcb, fred, stablecoins
 from .servicos import limpo, memo_ttl
 
 NOTA = ("Tendência = onde o valor está em relação à média e para onde a média aponta (alta: acima e subindo; baixa: abaixo "
@@ -37,10 +37,21 @@ def _fred() -> tuple[dict[str, pd.Series], str | None]:
     return out, ("FRED: " + "; ".join(erros)) if erros else None
 
 
+def _bcb() -> tuple[dict[str, pd.Series], str | None]:
+    out, erros = {}, []
+    for c in tm.CODIGOS_BCB:
+        try:
+            out[c] = bcb.serie(c)
+        except Exception as e:  # noqa: BLE001
+            erros.append(f"{c}: {e}")
+    return out, ("BCB: " + "; ".join(erros)) if erros else None
+
+
 @memo_ttl(1800, velho_max=12 * 3600)
 def tendencia_macro() -> dict:
     yh, erro_y = _yahoo()
     fr, erro_f = _fred()
+    bc, erro_b = _bcb()
     try:
         st, erro_s = stablecoins.total(), None
     except Exception as e:  # noqa: BLE001
@@ -52,6 +63,8 @@ def tendencia_macro() -> dict:
             s = yh.get(codigo)
         elif fonte == "fred":
             s = fr.get(codigo)
+        elif fonte == "bcb":
+            s = bc.get(codigo)
         elif fonte == "defillama":
             s = st
         elif fonte == "razao":
@@ -62,7 +75,7 @@ def tendencia_macro() -> dict:
                 "risco": risco, "oque": oque}
         itens.append({**base, **(tm.medir(s, unidade) if s is not None else {"ok": False, "motivo": "fonte fora agora"})})
     datas = [it["data"] for it in itens if it.get("ok")]
-    return limpo({"itens": itens, "leitura": tm.leitura(itens), "avisos": [x for x in (erro_y, erro_f, erro_s) if x],
+    return limpo({"itens": itens, "leitura": tm.leitura(itens), "avisos": [x for x in (erro_y, erro_f, erro_b, erro_s) if x],
                   "ate": max(datas) if datas else None, "nota": NOTA,
                   "fonte": "Yahoo Finance (índices, títulos, dólar, futuros, cripto), FRED (Fed Funds, curvas, spread ICE BofA "
-                           "high yield) e DefiLlama (stablecoins)"})
+                           "high yield), Banco Central do Brasil (meta Selic, SGS) e DefiLlama (stablecoins)"})

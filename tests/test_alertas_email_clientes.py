@@ -137,6 +137,27 @@ def test_codigo_tem_tentativas_e_limite_por_hora(cliente):
     assert r.status_code == 200 and r.json()["confirmado"] is True                    # o último código vale
 
 
+def test_limpeza_do_limitador_de_login_nao_zera_os_codigos_da_hora(cliente, monkeypatch):
+    """Achado da auditoria de segurança (sessão 44): a limpeza do limite de login apagava da tabela `tentativas` TUDO o
+    que tinha mais de 10 min, inclusive os pedidos de código (janela de 1 h). Bastava alguém tentar entrar para o
+    limite de 3 códigos por hora virar 3 a cada 10 min (mais e-mails pelo SMTP do admin e mais palpites no código)."""
+    cli, uid, _ = cliente
+    cli.put("/api/conta/alertas-email", json={"ligado": True}, headers=APP)       # 1º código da hora
+    assert cli.post("/api/conta/alertas-email/codigo", headers=APP).status_code == 200
+    assert cli.post("/api/conta/alertas-email/codigo", headers=APP).status_code == 200
+    assert cli.post("/api/conta/alertas-email/codigo", headers=APP).status_code == 429
+    base = time.time()   # daqui em diante direto no caso de uso: com o relógio adiantado a sessão HTTP já teria expirado
+    for minutos, barrado in ((11, True), (59, True), (61, False)):
+        monkeypatch.setattr(contas, "_agora", lambda m=minutos: base + m * 60)
+        monkeypatch.setattr(pe, "_agora", lambda m=minutos: base + m * 60)
+        contas._checar_limites("127.0.0.1", "outra-pessoa@example.com")           # alguém tenta entrar: limpa o velho
+        if barrado:
+            with pytest.raises(pe.MuitosCodigos):
+                pe.novo_codigo(uid)
+        else:
+            assert pe.novo_codigo(uid)[1] == EMAIL_CLIENTE                         # passada 1 h, a janela abre de novo
+
+
 def test_desligar_para_na_hora_e_religar_nao_pede_codigo_de_novo(cliente):
     cli, uid, cid = cliente
     _ligar_e_confirmar(cli)
