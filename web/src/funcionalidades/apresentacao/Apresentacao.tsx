@@ -20,7 +20,7 @@ import "./apresentacao.css";
 
 /** O nome na tela. A cópia pública troca só esta constante (e o rodapé). */
 const MARCA = "Análise Gráfica";
-const SAIDA = "cubic-bezier(0.16, 1, 0.3, 1)";   // saída exponencial: rápida no começo, assenta devagar
+const SAIDA = "cubic-bezier(0.22, 1, 0.36, 1)";   // a única curva (a --ap-saida do CSS): desacelera e não passa do ponto
 
 /** Os dias de cada janela: a régua usa o log dos dias, então o salto entre 1 mês e 6 meses fica visível (a "termoclina":
  *  o barulho do dia em cima, o capital que fica embaixo). */
@@ -71,10 +71,10 @@ const MERCADOS = [
 ];
 
 const REGRAS = [
-  { titulo: tt("Nada olha o futuro."), texto: tt("Cada sinal é datado no dia em que seria conhecido.") },
-  { titulo: tt("Probabilidade só contra a taxa-base."), texto: tt("Validada fora da amostra e corrigida para comparações múltiplas.") },
-  { titulo: tt("Falha isolada."), texto: tt("Cada painel tem a sua própria consulta: uma fonte fora do ar vira aviso só ali.") },
-  { titulo: tt("Não é recomendação."), texto: tt("O app descreve dados e condições. Nunca diz compre ou venda.") },
+  { titulo: tt("Nada olha o futuro"), texto: tt("Cada sinal é datado no dia em que seria conhecido.") },
+  { titulo: tt("Probabilidade só contra a taxa-base"), texto: tt("Validada fora da amostra e corrigida para comparações múltiplas.") },
+  { titulo: tt("Falha isolada"), texto: tt("Cada painel tem a sua própria consulta: uma fonte fora do ar vira aviso só ali.") },
+  { titulo: tt("Não é recomendação"), texto: tt("O app descreve dados e condições. Nunca diz compre ou venda.") },
 ];
 
 // ------------------------------------------------------------------------------------------------ peças de apoio
@@ -138,22 +138,13 @@ function Seta() {
   );
 }
 
-/** Seta pequena do lado do saldo (desenhada: a fonte só tem o recorte latino). */
-function SetaLado({ compra }: { compra: boolean }) {
-  return (
-    <svg className="ap-seta-lado" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true">
-      <path d={compra ? "M1 4h9M7 1l3 3-3 3" : "M11 4H2M5 1 2 4l3 3"} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** Um número que corre até o valor novo (em vez de trocar de repente). */
 function NumeroAnimado({ valor, reduzido }: { valor: number; reduzido: boolean }) {
   const [mostrado, setMostrado] = useState(valor);
   const atual = useRef(valor);
   useEffect(() => {
     if (reduzido) { atual.current = valor; setMostrado(valor); return; }
-    const de = atual.current, inicio = performance.now(), duracao = 900;
+    const de = atual.current, inicio = performance.now(), duracao = 600;
     let id = 0;
     const passo = (agora: number) => {
       const k = Math.min(1, (agora - inicio) / duracao);
@@ -277,21 +268,21 @@ function Heroi({ entrar, reduzido }: { entrar: () => void; reduzido: boolean }) 
   const texto = useRef<HTMLDivElement>(null);
   const estado = useMar(heroi, tela, texto, reduzido);
 
-  // a abertura do texto: as palavras do título sobem e ganham foco, depois o lide, os botões e as leituras da régua,
+  // a abertura do texto: as palavras do título sobem (sem blur), depois o lide, os botões e as leituras da régua,
   // de cima para baixo. O conteúdo existe desde o primeiro quadro (sem JS ou com "reduzir movimento", fica parado).
   useEffect(() => {
     const el = heroi.current;
     if (!el || reduzido || typeof el.animate !== "function") return;
     const anims: Animation[] = [];
     el.querySelectorAll<HTMLElement>(".ap-palavra").forEach((p, i) => anims.push(p.animate(
-      [{ opacity: 0, transform: "translateY(0.42em)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
-      { duration: 1250, delay: 180 + i * 75, easing: SAIDA, fill: "backwards" })));
+      [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      { duration: 500, delay: 120 + i * 50, easing: SAIDA, fill: "backwards" })));
     el.querySelectorAll<HTMLElement>(".ap-heroi-revela").forEach((p, i) => anims.push(p.animate(
-      [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
-      { duration: 1100, delay: 620 + i * 120, easing: SAIDA, fill: "backwards" })));
+      [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      { duration: 450, delay: 360 + i * 50, easing: SAIDA, fill: "backwards" })));
     el.querySelectorAll<HTMLElement>(".ap-sonda li").forEach((li, i) => anims.push(li.animate(
-      [{ opacity: 0, transform: "translate(-10px, -50%)" }, { opacity: 1, transform: "translate(0, -50%)" }],
-      { duration: 900, delay: 900 + i * 95, easing: SAIDA, fill: "backwards" })));
+      [{ opacity: 0, transform: "translate(-8px, -50%)" }, { opacity: 1, transform: "translate(0, -50%)" }],
+      { duration: 450, delay: 460 + i * 50, easing: SAIDA, fill: "backwards" })));
     return () => anims.forEach((a) => a.cancel());
   }, [reduzido, idioma]);
 
@@ -300,7 +291,7 @@ function Heroi({ entrar, reduzido }: { entrar: () => void; reduzido: boolean }) 
     document.getElementById("ap-capital")?.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "start" });
   };
 
-  const titulo = amarrar(t("Siga o capital grande.")).split(" ");
+  const titulo = amarrar(t("Siga o capital grande")).split(" ");
   return (
     <section className="ap-heroi" ref={heroi} aria-labelledby="ap-titulo" data-mar={estado}>
       <canvas className="ap-mar" ref={tela} aria-hidden="true" />
@@ -313,7 +304,7 @@ function Heroi({ entrar, reduzido }: { entrar: () => void; reduzido: boolean }) 
         {CAMADAS.map((c) => (
           <li key={c.p} style={{ "--pos": posicao(c.p) } as CSSProperties} data-lado={c.saldo >= 0 ? "compra" : "venda"}>
             <span className="ap-sonda-prazo">{t(ROTULO[c.p])}</span>
-            <span className="ap-sonda-saldo num">{formatar(c.saldo, idioma)}<SetaLado compra={c.saldo >= 0} /></span>
+            <span className="ap-sonda-saldo num">{formatar(c.saldo, idioma)}</span>
           </li>
         ))}
       </ol>
@@ -374,7 +365,7 @@ function PainelDemonstracao() {
         <span><i className="compra" />{t("saldo comprador")}</span>
         <span><i className="venda" />{t("saldo vendedor")}</span>
       </div>
-      <figcaption>{t("Dados de demonstração.")}</figcaption>
+      <figcaption>{t("Dados de demonstração")}</figcaption>
     </figure>
   );
 }
@@ -443,7 +434,7 @@ function Correcao({ reduzido }: { reduzido: boolean }) {
   return (
     <section className="ap-secao ap-correcao" aria-labelledby="ap-correcao-titulo">
       <div className="ap-recipiente">
-        <h2 id="ap-correcao-titulo" className="ap-h2 ap-surge">{amarrar(t("Quando não há vantagem, a tela diz."))}</h2>
+        <h2 id="ap-correcao-titulo" className="ap-h2 ap-surge">{amarrar(t("Quando não há vantagem, a tela diz"))}</h2>
         <div className="ap-correcao-grade" ref={raiz}>
           <div className="ap-passos">
             {PASSOS.map((p, i) => (
@@ -476,7 +467,7 @@ function Correcao({ reduzido }: { reduzido: boolean }) {
             </div>
           </div>
         </div>
-        <p className="ap-auc ap-surge">{amarrar(t("Os sinais clássicos de exaustão ficaram em AUC 0,51, onde 0,50 é o acaso: não preveem reversão."))}</p>
+        <p className="ap-auc ap-surge">{amarrar(t("Os sinais clássicos de exaustão ficaram em AUC 0,51, onde 0,50 é o acaso: não preveem reversão"))}</p>
       </div>
     </section>
   );
@@ -492,7 +483,7 @@ function Termometro() {
         <div className="ap-termo-faixas">{FAIXAS.map((f) => <i key={f.nome} style={{ flexGrow: f.ate - f.de, background: f.cor }} />)}</div>
         <div className="ap-termo-agulha"><i /></div>
       </div>
-      <div className="ap-termo-leitura"><strong>{t("Ganância")}</strong> <span className="num">62</span> <span className="ap-apagado">· {t("Dados de demonstração.")}</span></div>
+      <div className="ap-termo-leitura"><strong>{t("Ganância")}</strong> <span className="num">62</span> <span className="ap-apagado">· {t("Dados de demonstração")}</span></div>
     </div>
   );
 }
@@ -511,7 +502,7 @@ function Instrumentos() {
   return (
     <section className="ap-secao ap-instrumentos" aria-labelledby="ap-instrumentos-titulo">
       <div className="ap-recipiente">
-        <h2 id="ap-instrumentos-titulo" className="ap-h2 ap-surge">{amarrar(t("Risco, medo e o gráfico inteiro, no mesmo lugar."))}</h2>
+        <h2 id="ap-instrumentos-titulo" className="ap-h2 ap-surge">{amarrar(t("Risco, medo e o gráfico inteiro, no mesmo lugar"))}</h2>
         <ul className="ap-indice">
           {INSTRUMENTOS.map((x) => (
             <li key={x.nome} className="ap-surge">
@@ -534,7 +525,7 @@ function Mercados() {
   return (
     <section className="ap-secao ap-mercados" aria-labelledby="ap-mercados-titulo">
       <div className="ap-recipiente">
-        <h2 id="ap-mercados-titulo" className="ap-h2 ap-surge">{amarrar(t("Cada mercado com a sua moeda, o seu pregão e o seu calendário."))}</h2>
+        <h2 id="ap-mercados-titulo" className="ap-h2 ap-surge">{amarrar(t("Cada mercado com a sua moeda, o seu pregão e o seu calendário"))}</h2>
         <ul className="ap-mercados-lista">
           {MERCADOS.map((m) => (
             <li key={m.nome} className="ap-surge">
@@ -553,7 +544,7 @@ function Regras() {
   return (
     <section className="ap-secao ap-regras" aria-labelledby="ap-regras-titulo">
       <div className="ap-recipiente">
-        <h2 id="ap-regras-titulo" className="ap-h2 ap-surge">{amarrar(t("Regras que não se quebram."))}</h2>
+        <h2 id="ap-regras-titulo" className="ap-h2 ap-surge">{amarrar(t("Regras que não se quebram"))}</h2>
         <ul className="ap-regras-lista">
           {REGRAS.map((r) => <li key={r.titulo} className="ap-surge"><h3>{t(r.titulo)}</h3><p>{t(r.texto)}</p></li>)}
         </ul>
@@ -590,14 +581,16 @@ export function Apresentacao({ entrar }: { entrar: () => void }) {
     const agua = r.querySelectorAll(".ap-heroi, .ap-correcao, .ap-fecho");
     const sob = new Set<Element>();
     let io2: IntersectionObserver | null = null;
-    // a faixa observada é a própria barra (os 64 px do topo da janela); muda com a altura da janela
+    // a faixa observada é a linha logo abaixo da barra (y = 65 a 66): a barra é opaca (unslop, 21/12/2026), então o que
+    // se vê é a seção que encosta nela, não a que fica escondida atrás. Um pixel de folga porque borda encostada conta como
+    // cruzamento para o IntersectionObserver (o herói que termina em y = 64 deixaria a barra escura); muda com a janela
     const montar = () => {
       io2?.disconnect();
       sob.clear();
       const obs = new IntersectionObserver((es) => {
         for (const e of es) { if (e.isIntersecting) sob.add(e.target); else sob.delete(e.target); }
         setSobreAgua(sob.size > 0);
-      }, { rootMargin: `0px 0px ${-Math.max(0, window.innerHeight - 64)}px 0px` });
+      }, { rootMargin: `-65px 0px ${-Math.max(0, window.innerHeight - 66)}px 0px` });
       agua.forEach((el) => obs.observe(el));
       io2 = obs;
     };
@@ -637,7 +630,7 @@ export function Apresentacao({ entrar }: { entrar: () => void }) {
             <div className="ap-capital-texto">
               <h2 id="ap-capital-titulo" className="ap-h2 ap-surge">
                 <span className="ap-h2-raso">{amarrar(t("Na superfície, o barulho do dia."))}</span>{" "}
-                <span>{amarrar(t("No fundo, o capital que fica."))}</span>
+                <span>{amarrar(t("No fundo, o capital que fica"))}</span>
               </h2>
               <p className="ap-surge">{t("Cada barra de preço e volume ganha um lado provável, comprador ou vendedor, pelo método BVC. O app soma esse saldo em sete janelas e o mostra em % do financeiro negociado: um dia agitado e uma década inteira ficam na mesma régua.")}</p>
               <p className="ap-surge">{t("Ao lado, o que os grandes declaram: nas ações, os 13F de gestores conhecidos como Berkshire, Bridgewater e Renaissance; no cripto, os ETFs à vista; e os grandes negócios do intraday, cada um com o seu lado provável.")}</p>
@@ -655,7 +648,7 @@ export function Apresentacao({ entrar }: { entrar: () => void }) {
         <section className="ap-fecho" aria-labelledby="ap-fecho-titulo">
           <div className="ap-recipiente">
             <div className="ap-fecho-marca ap-surge"><Logo tamanho={52} /><span id="ap-fecho-titulo">{MARCA}</span></div>
-            <p className="ap-fecho-frase ap-surge">{amarrar(t("Siga o capital grande. Veja quando não há vantagem."))}</p>
+            <p className="ap-fecho-frase ap-surge">{amarrar(t("Siga o capital grande. Veja quando não há vantagem"))}</p>
             <button type="button" className="ap-botao ap-claro" onClick={entrar}>{t("Entrar")} <Seta /></button>
           </div>
         </section>
