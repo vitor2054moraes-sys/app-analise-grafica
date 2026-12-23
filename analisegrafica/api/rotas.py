@@ -20,6 +20,7 @@ from . import servicos_cripto as sc
 from . import servicos_liquidez as sl
 from . import servicos_macro as sm
 from . import servicos_medo as smd
+from . import servicos_mundo as smu
 from . import servicos_rastreador as sr
 from . import servicos_setups as ss
 from .papeis import papel
@@ -195,6 +196,17 @@ async def valor_mercado_outros(periodo: Literal["1d", "1s", "1m", "6m", "1a", "5
                                "cada um está nas médias de 21, 56 e 200 (descreve; não prevê)")
 async def tendencia_macro():
     return await run_in_threadpool(sm.tendencia_macro)
+
+
+@mercado.get("/geopolitica", summary="Risco geopolítico: índice GPR (Caldara e Iacoviello), média de 30 dias contra os últimos 10 anos "
+                                     "(descreve o noticiário; não prevê)")
+async def risco_geopolitico():
+    return await run_in_threadpool(smu.risco_geopolitico)
+
+
+@mercado.get("/inflacao", summary="Inflação em 12 meses (IPCA, IGP-M, CPI) e juro real do Brasil e dos EUA")
+async def inflacao_juro_real():
+    return await run_in_threadpool(smu.inflacao_juro_real)
 
 
 @mercado.get("/rastreador/ajuda", summary="Rastreador: fórmulas prontas, perfis (day/swing/position), universos e a linguagem")
@@ -395,6 +407,11 @@ async def carteira_alerta_medo(cid: str, pedido: PedidoAlertaMedo, request: Requ
 @carteira.get("/{cid}/medo", summary="Medo × ganância diário de cada ativo da carteira (0 = medo extremo, 100 = ganância extrema)")
 async def carteira_medo(cid: str, request: Request):
     return await run_in_threadpool(smd.medo_carteira, _uid(request), cid)
+
+
+@carteira.get("/{cid}/relacoes", summary="Mapa de relações: quais ativos da carteira sobem e caem juntos (correlação dos retornos)")
+async def carteira_relacoes(cid: str, request: Request, periodo: Literal["3m", "6m", "1a"] = "1a"):
+    return await run_in_threadpool(smu.relacoes_carteira, _uid(request), cid, periodo)
 
 
 @carteira.get("/{cid}/medo/estudo", summary="O que aconteceu depois das entradas nos extremos, com os ativos da carteira juntos")

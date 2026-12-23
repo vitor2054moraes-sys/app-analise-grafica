@@ -672,7 +672,22 @@ table.dados.compacta th, table.dados.compacta td { padding: 4px 6px; }
 .salvos-rastreador summary { cursor: pointer; margin-bottom: 6px; }
 .formula-curta { font-size: 12px; font-variant-ligatures: none; white-space: normal; word-break: break-word; }
 .form-posicao { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-.form-posicao .campo { min-width: 120px; }
+.form-posicao .campo { min-width: 96px; }
 .form-posicao .campo input, .form-posicao .campo select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); }
 .tabela-grafico { margin-top: 4px; }
 .tabela-grafico summary { cursor: pointer; }
+
+/* sessão 49 — a descrição do índice quebra a linha: a tabela cabe no celular sem esconder as colunas */
+.tabela-inflacao td:first-child { white-space: normal; min-width: 96px; }
+
+/* sessão 49 — mapa de relações: a cor reforça o número, que está sempre escrito na célula */
+.mapa-relacoes { border-collapse: separate; border-spacing: 2px; font-size: 12px; margin: 10px 0; }
+.mapa-relacoes th { font-weight: 600; padding: 4px 6px; white-space: nowrap; color: var(--tinta-2); text-align: center; }
+.mapa-relacoes tbody th { text-align: right; position: sticky; left: 0; background: var(--superficie); z-index: 1; }
+.mapa-relacoes td { min-width: 46px; height: 30px; padding: 0 4px; text-align: center; border-radius: 4px; color: var(--tinta); }
+.mapa-relacoes td.proprio { color: var(--apagado); }
+.mapa-relacoes .ruido { font-style: italic; color: var(--tinta-2); }
+.titulo-lista { font-size: 13px; margin: 8px 0 6px; }
+.lista-grupos, .lista-ligacoes { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.lista-grupos li { padding: 6px 10px; border-radius: 8px; background: var(--superficie-2); font-weight: 600; overflow-wrap: anywhere; }
+.lista-ligacoes li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--grade); font-size: 13px; }

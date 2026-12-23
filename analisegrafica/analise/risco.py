@@ -12,7 +12,7 @@ ajustado (dividendos/desdobramentos):
 - Omega (razão ganho/perda sobre o limiar 0), Ulcer Index (profundidade×duração
   do drawdown) e Information Ratio (retorno ativo ÷ erro de tracking contra a
   referência) — razões adicionais no estilo de terminais de análise mais amplos
-  (ideia do FinceptTerminal; cálculo próprio). Descrevem o passado, não preveem.
+  (cálculo próprio). Descrevem o passado, não preveem.
 
 Com menos de 20 retornos (1 dia, 1 semana) as razões não têm amostra: o
 resultado traz `amostra_pequena=True` e deixa Sharpe/Sortino/beta vazios.

@@ -897,6 +897,27 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 - **Texto:** palavras de 1–2 letras ficam presas à seguinte por espaço sem quebra (`amarrar`), para nenhuma linha terminar
   em "o" ou "e". Os nomes do quadro de mercados usam `overflow: clip`, porque `hidden` tirava a nota da linha de base.
 
+### ADR-45 — Mundo e inflação, mapa de relações e carteira simulada (23/12/2026)
+
+**Contexto.** O usuário pediu, em 20 e 23/12, as funções de um terminal de código aberto que ele achou, inclusive as de
+fora do escopo, com o aviso de que são ferramenta e não indicação de investimento. A licença de lá (AGPL) não permite
+copiar para um projeto MIT.
+
+**Decisão.** Só as IDEIAS entram, com código próprio, dados com a própria licença e nenhuma dependência nova.
+- **Risco geopolítico:** índice GPR diário (`dados/gpr.py`, formato Stata porque o pandas já lê), média de 30 dias contra
+  os 10 anos anteriores (`analise/geopolitica.py`). Não vira sinal: a fonte revisa dias passados.
+- **Inflação e juro real:** IPCA e IGP-M (SGS), CPI (FRED), juro real contra a inflação que já passou
+  (`analise/inflacao.py`). Mês sem dado fica vazio.
+- **Mapa de relações** da carteira: correlação dos retornos, agrupamento e árvore de ligações
+  (`analise/mapa_relacoes.py`). O "fechamento" diário dos pares "=X" do Yahoo é o do começo do dia; o mapa corrige.
+- **Carteira simulada:** dinheiro fictício, preço de agora, data de hoje, sem alavancagem; só no navegador, como as
+  posições (`carteira/simulada_conta.ts`).
+- **Macro:** Brent, gás, prata, soja, milho, café, açúcar e frete marítimo. **Rastreador:** quatro regras públicas.
+
+**Ficou fora.** Mercados de previsão (Polymarket, Kalshi): bloqueados no Brasil por ordem do governo desde abril de 2026,
+e o app não contorna bloqueio. Corretora ao vivo: regra do projeto. Mineração de fatores por aprendizado de máquina: contraria o
+princípio 2. Explicação por IA: pede chave paga e dependência nova, e espera a decisão do usuário.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -935,6 +956,9 @@ Regras de dependência (de fora para dentro, nunca o contrário):
 | uma fórmula pronta do Rastreador | `analisegrafica/analise/rastreador.PRONTOS` (o teste da rota compila todas) |
 | tamanho dos universos do Rastreador | `api/servicos_rastreador.TAMANHO`; períodos e validade das barras em `dados/barras_lote.INTERVALOS` |
 | uma peça da Tendência macro | `analisegrafica/analise/tendencia_macro.CATALOGO` (grupo, fonte yahoo/fred/defillama/razao, unidade, lado no risco) |
+| risco geopolítico, inflação e juro real | `dados/gpr.py`, `analise/geopolitica.py` (`JANELA`, `FAIXAS`) e `analise/inflacao.py`; rotas em `api/servicos_mundo.py`; tela `mundo/AbaMundo.tsx` |
+| mapa de relações da carteira | `analise/mapa_relacoes.py` (`CORTE_GRUPO`, `PERIODOS`); tela `carteira/MapaRelacoes.tsx` |
+| carteira simulada | `carteira/simulada_conta.ts` (+ `web/testes/simulada.test.mjs`) e `Simulada.tsx`; nada vai ao servidor |
 | recálculo de fundo / teto de memória do cache em memória | `api/servicos.py` → `FUNDO_SIMULTANEOS`, `MAX_CHAVES_PADRAO`, `memo_ttl(..., max_chaves=)` |
 | cor de TEXTO de alta/baixa/compra/venda | `web/src/estilo/tokens.css` → `--*-texto` (os sem sufixo são de preenchimento); confira 4,5:1 nos dois temas |
 | teclado num grupo de abas ou ferramentas | `teclasDeGrupo(seletor, ativar)` em `componentes/base.tsx` no `onKeyDown` do contêiner (+ `tabIndex` móvel nas abas) |

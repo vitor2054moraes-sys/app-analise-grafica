@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AlertasCarteira, AvisosMedia, PedidoAlertaMedia, PedidoAlertaMedo, PedidoAlertaPreco, RegraMedia, AlertasEmail, CategoriaEmail, LadosMedo, MedoCarteira,
+  Geopolitica, Inflacao, MapaRelacoes, PeriodoRelacoes,
   Agenda, Agendamento, AgendamentoEntrada, Anatomia, Auditoria, Bilhete, Bilhetes, Capital, CatalogoSetups, Comparacao, ConfigLocal,
   Analogos, ConfigRsi, GestaoRisco, EstudoIguais, EstudoRegioes, ToposFundosIguais, Liquidez, LivroOfertas, MapaLiquidez, MesesRegiao, RegioesLiquidez, PeriodoRsi, PosEvento, Rsi, Carteira, Carteiras, Categoria, Intervalo, Janela, ResultadoBusca, Sopr, Squeeze, TipoAtivo, ValorOutros, ComparaRelatorio, RelatorioCarteira, AgendarRelatorio, ListaCripto, PainelCripto, EventosCripto, LivroTempo, PeriodoLivro, UsoResumo, UsoConfig,
   ContextoPeriodo, DetalheSetup, Escala, EstadoAuth, Eventos, FontesSeguranca, Grafico, Medo, MeusDados, Padroes, Papel, PedidoConfig,
@@ -686,6 +687,19 @@ export const useTendenciaMacro = () =>
   useQuery({
     queryKey: ["tendencia-macro"], staleTime: 15 * MIN, refetchInterval: 30 * MIN,
     queryFn: ({ queryKey, signal }) => obter<TendenciaMacro>("/api/mercado/macro", { signal }, repeticao(queryKey)),
+  });
+
+// ---------------------------------------------------------------- mundo e inflação, mapa de relações (sessão 49)
+export const useGeopolitica = () =>
+  useQuery({ queryKey: ["geopolitica"], staleTime: 60 * MIN, queryFn: ({ signal }) => obter<Geopolitica>("/api/mercado/geopolitica", { signal }) });
+
+export const useInflacao = () =>
+  useQuery({ queryKey: ["inflacao"], staleTime: 60 * MIN, queryFn: ({ signal }) => obter<Inflacao>("/api/mercado/inflacao", { signal }) });
+
+export const useRelacoes = (cid: string, periodo: PeriodoRelacoes) =>
+  useQuery({
+    queryKey: ["relacoes", cid, periodo], staleTime: 15 * MIN, retry: 0, placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => obter<MapaRelacoes>(`/api/carteiras/${enc(cid)}/relacoes?periodo=${periodo}`, { signal }),
   });
 
 // ---------------------------------------------------------------- rastreadores salvos e avisos (sessão 23)

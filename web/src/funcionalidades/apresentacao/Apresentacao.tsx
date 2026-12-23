@@ -655,7 +655,7 @@ export function Apresentacao({ entrar }: { entrar: () => void }) {
       </main>
 
       <footer className="ap-rodape">
-        {t("Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics, alternative.me, Deribit, DefiLlama) · estimativas estatísticas, não recomendação de investimento.")}
+        {t("Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics, alternative.me, Deribit, DefiLlama, Banco Central do Brasil, índice GPR) · estimativas estatísticas, não recomendação de investimento.")}
       </footer>
     </div>
   );

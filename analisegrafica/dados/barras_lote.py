@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import time
 
 import numpy as np
@@ -23,6 +24,7 @@ import yfinance as yf
 from .. import cache
 from . import valor_mercado as dd_vm
 
+log = logging.getLogger(__name__)
 CAMPOS = ("open", "high", "low", "close", "volume")
 _YF = {"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"}
 INTERVALOS = {
@@ -113,6 +115,24 @@ def _quatro_horas(lote: dict[str, pd.DataFrame], cal: str) -> dict[str, pd.DataF
         x.index = pd.DatetimeIndex(x.index).tz_convert("UTC").tz_localize(None)
         out[k] = x
     return out
+
+
+def sem_barras_furadas(lote: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Tira a barra em que menos da METADE dos ativos de costume tem preço (sessão 49).
+
+    Em 23/12/2026 o Yahoo não tinha o pregão de 22/12 de quase nenhuma ação; um único ativo trouxe o dia, e a linha
+    vazia dos outros 499 apagava as médias móveis deles dali em diante (o Rastreador respondia "nenhum ativo"). "De
+    costume" = a mediana das 11 barras em volta, para não confundir com ativo que ainda não existia."""
+    com_preco = lote["close"].notna().sum(axis=1)
+    if lote["close"].shape[1] < 3 or len(com_preco) < 5:
+        return lote
+    costume = com_preco.rolling(11, center=True, min_periods=3).median()
+    fica = com_preco >= 0.5 * costume
+    if fica.all():
+        return lote
+    log.warning("barras em lote: %s sem preço para a maioria dos ativos; a barra ficou de fora",
+                ", ".join(str(d)[:16] for d in fica.index[~fica][-5:]))
+    return {k: v.loc[fica.reindex(v.index, fill_value=True)] for k, v in lote.items()}
 
 
 def _arrumar(lote: dict[str, pd.DataFrame], intervalo: str, cal: str) -> dict[str, pd.DataFrame]:

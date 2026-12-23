@@ -1,7 +1,6 @@
 """Sessão 43 — razões de risco extras (Omega, Ulcer Index, Information Ratio).
 
-Inspiradas em terminais de análise mais amplos (ideia do FinceptTerminal; cálculo
-próprio). Testes offline e determinísticos: séries sintéticas, sem rede.
+Cálculo próprio. Testes offline e determinísticos: séries sintéticas, sem rede.
 """
 from __future__ import annotations
 

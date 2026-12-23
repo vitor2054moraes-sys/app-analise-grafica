@@ -65,6 +65,22 @@ PRONTOS = [
     {"id": "day_trade_volume_1h", "nome": "Hora com volume 3× o normal e IFR acima de 60", "universo": "criptos", "intervalo": "1h",
      "formula": "volume_rel(24) >= 3 e ifr(14) > 60",
      "descricao": "Para o perfil day trade: hora de volume anormal com força relativa alta."},
+    # sessão 49: regras públicas e conhecidas, para o estudo abaixo dizer se elas se sustentam neste universo
+    {"id": "momento_12_1", "nome": "Momento de 12 meses sem o último mês (acima de 30%)", "universo": "acoes", "intervalo": "1d",
+     "formula": "variacao(fechamento[21], 231) > 30",
+     "descricao": "O momento de Jegadeesh e Titman (1993): quanto subiu em 12 meses, pulando o mês mais recente, que "
+                  "costuma devolver parte do movimento."},
+    {"id": "canal_55", "nome": "Rompeu a máxima de 55 dias", "universo": "etfs", "intervalo": "1d",
+     "formula": "fechamento > maior(maxima, 55)[1]",
+     "descricao": "O rompimento de canal de Donchian, a regra lenta dos “Turtles”. A barra de hoje não entra na máxima."},
+    {"id": "tendencia_perto_da_maxima", "nome": "Em tendência e perto da máxima do ano", "universo": "acoes", "intervalo": "1d",
+     "formula": "fechamento > mm(fechamento, 50) e mm(fechamento, 50) > mm(fechamento, 150) e mm(fechamento, 150) > mm(fechamento, 200) "
+                "e fechamento >= 0.75 * maior(maxima, 252) e fechamento >= 1.3 * menor(minima, 252)",
+     "descricao": "Médias de 50, 150 e 200 em fila, preço a até 25% da máxima de um ano e pelo menos 30% acima da mínima."},
+    {"id": "calma_em_alta", "nome": "Pouca oscilação e acima da média de 200", "universo": "acoes", "intervalo": "1d",
+     "formula": "desvio(variacao(fechamento, 1), 63) < 1 e fechamento > mm(fechamento, 200)",
+     "descricao": "Ações que oscilam menos de 1% por dia (desvio padrão de 63 pregões), do estudo do efeito da baixa "
+                  "volatilidade, só com a tendência longa de alta."},
 ]
 
 PERFIS = [

@@ -56,6 +56,8 @@ def _lista(universo: str) -> pd.DataFrame:
 @memo_ttl(900, velho_max=6 * 3600)
 def _painel(intervalo: str, tickers: tuple[str, ...]) -> dict:
     lote = bl.barras(list(tickers), intervalo)
+    if intervalo == "1d":      # aqui os ativos dividem um painel só: um dia furado na fonte apagaria as médias de todos
+        lote = bl.sem_barras_furadas(lote)
     d = fm.Dados(lote["open"], lote["high"], lote["low"], lote["close"], lote["volume"])
     return {"dados": d, "colunas": ra.colunas(d)}
 

@@ -43,12 +43,13 @@ const AbaSetups = lazy(() => import("./funcionalidades/setups/AbaSetups").then((
 const AbaSopr = lazy(() => import("./funcionalidades/sopr/AbaSopr").then((m) => ({ default: m.AbaSopr })));
 const AbaCriptoVivo = lazy(() => import("./funcionalidades/cripto_vivo/AbaCriptoVivo").then((m) => ({ default: m.AbaCriptoVivo })));
 const AbaMacro = lazy(() => import("./funcionalidades/macro/AbaMacro").then((m) => ({ default: m.AbaMacro })));
+const AbaMundo = lazy(() => import("./funcionalidades/mundo/AbaMundo").then((m) => ({ default: m.AbaMundo })));
 const AbaRastreador = lazy(() => import("./funcionalidades/rastreador/AbaRastreador").then((m) => ({ default: m.AbaRastreador })));
 const AbaValorMercado = lazy(() => import("./funcionalidades/valor/AbaValorMercado").then((m) => ({ default: m.AbaValorMercado })));
 
 const TIPOS_IDS = TIPOS_ATIVO.map((t) => t.id);
 // sessão 23 (pedido do usuário): telas de mercado com mapa/tabela larga usam a largura inteira da janela
-const PAGINAS_LARGAS = new Set<Pagina>(["valor", "rastreador", "macro"]);
+const PAGINAS_LARGAS = new Set<Pagina>(["valor", "rastreador", "macro", "mundo"]);
 
 function lerUrl(admin: boolean): { ativo: string; pagina: Pagina; tipo: TipoAtivo | null; cart: string | null } {
   const u = new URLSearchParams(window.location.search);
@@ -233,6 +234,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
               {pagina === "valor" && <AbaValorMercado abrir={abrir} />}
               {pagina === "rastreador" && <AbaRastreador abrir={abrir} />}
               {pagina === "macro" && <AbaMacro />}
+              {pagina === "mundo" && <AbaMundo />}
               {pagina === "radar" && <AbaRadar abrir={abrir} />}
               {pagina === "sopr" && <AbaSopr tema={tema} />}
               {pagina === "cripto" && <AbaCriptoVivo tema={tema} admin={admin} />}
@@ -258,7 +260,7 @@ function Principal({ usuario }: { usuario: Usuario }) {
           {alertasR.novos && <AvisoRastreadorNaTela avisos={alertasR.novos} fechar={alertasR.fechar} ver={() => setPagina("alertas")} />}
 
           <footer className="rodape">
-            {t("Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics, alternative.me, Deribit, DefiLlama) · estimativas estatísticas, não recomendação de investimento.")}
+            {t("Análise Gráfica · dados públicos (Yahoo Finance, Nasdaq, SEC EDGAR, FINRA, Fed, BLS, FRED, Coinbase, Binance, BGeometrics, alternative.me, Deribit, DefiLlama, Banco Central do Brasil, índice GPR) · estimativas estatísticas, não recomendação de investimento.")}
           </footer>
         </div>
       </div>

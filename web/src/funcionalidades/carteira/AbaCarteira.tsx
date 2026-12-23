@@ -10,6 +10,8 @@ import { Minigrafico, Variacao } from "../navegacao/PainelTipo";
 import { RelatorioCarteira } from "./RelatorioCarteira";
 import { PainelAlertasCarteira } from "../alertas/AlertasMedia";
 import { PainelPosicoes } from "./Posicoes";
+import { PainelRelacoes } from "./MapaRelacoes";
+import { PainelSimulada } from "./Simulada";
 import { MiniMedo } from "../medo/PainelMedo";
 import { tt, useIdioma } from "../../util/idioma";
 
@@ -181,7 +183,7 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
   const { t } = useIdioma();
   const { criar } = useMutacoesCarteiras();
   const [nova, setNova] = useState(false);
-  const [vista, setVista] = useState<"ativos" | "posicoes" | "relatorio" | "alertas">("ativos");
+  const [vista, setVista] = useState<"ativos" | "posicoes" | "simulada" | "relacoes" | "relatorio" | "alertas">("ativos");
   const lista = q.data?.carteiras ?? [];
   const atual = lista.find((c) => c.id === cid)?.id ?? lista[0]?.id ?? null;
   useEffect(() => {  // endereço com carteira apagada (ou de outra pessoa): corrige para a que está aberta
@@ -220,12 +222,18 @@ export function AreaCarteiras({ cid, setCid, abrir, admin = false }: {
           <button type="button" className="chip" aria-pressed={vista === "ativos"} onClick={() => setVista("ativos")}>{t("Ativos")}</button>
           <button type="button" className="chip" aria-pressed={vista === "posicoes"} onClick={() => setVista("posicoes")}
                   title={t("Compras e vendas, preço médio e resultado — ficam só neste navegador")}>{t("Posições")}</button>
+          <button type="button" className="chip" aria-pressed={vista === "simulada"} onClick={() => setVista("simulada")}
+                  title={t("Treinar com dinheiro fictício — nenhuma ordem de verdade")}>{t("Simulada")}</button>
+          <button type="button" className="chip" aria-pressed={vista === "relacoes"} onClick={() => setVista("relacoes")}
+                  title={t("Quais ativos da carteira sobem e caem juntos")}>{t("Relações")}</button>
           <button type="button" className="chip" aria-pressed={vista === "relatorio"} onClick={() => setVista("relatorio")}>{t("Relatório de condições")}</button>
           <button type="button" className="chip" aria-pressed={vista === "alertas"} onClick={() => setVista("alertas")}>{t("🔔 Alertas")}</button>
         </div>
       )}
       {atual && vista === "ativos" && <PainelUma key={atual} cid={atual} abrir={abrir} apagada={() => setCid(null)} />}
       {atual && vista === "posicoes" && <PainelPosicoes key={atual} cid={atual} abrir={abrir} />}
+      {atual && vista === "simulada" && <PainelSimulada key={atual} cid={atual} abrir={abrir} />}
+      {atual && vista === "relacoes" && <PainelRelacoes key={atual} cid={atual} abrir={abrir} />}
       {atual && vista === "relatorio" && <RelatorioCarteira key={atual} cid={atual} abrir={abrir} admin={admin} />}
       {atual && vista === "alertas" && <PainelAlertasCarteira key={atual} cid={atual} abrir={abrir} />}
     </>

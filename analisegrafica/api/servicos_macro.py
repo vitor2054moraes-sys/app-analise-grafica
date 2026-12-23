@@ -17,14 +17,18 @@ NOTA = ("Tendência = onde o valor está em relação à média e para onde a m�
 
 
 def _yahoo() -> tuple[dict[str, pd.Series], str | None]:
-    out, erro = {}, None
-    for grupo in ([t for t in tm.TICKERS_YAHOO if bl.eh_cripto(t)], [t for t in tm.TICKERS_YAHOO if not bl.eh_cripto(t)]):
+    out, erros = {}, []
+    # um lote por calendário (o DXY é "câmbio" desde a sessão 30: junto das bolsas, o lote inteiro era recusado)
+    grupos: dict[str, list[str]] = {}
+    for t in tm.TICKERS_YAHOO:
+        grupos.setdefault(bl.calendario(t), []).append(t)
+    for grupo in grupos.values():
         try:
             c = bl.barras(grupo, "1d")["close"]
             out.update({t: c[t] for t in c.columns})
-        except Exception as e:  # noqa: BLE001 — Yahoo fora: só os itens dele ficam sem dado
-            erro = f"Yahoo: {e}"
-    return out, erro
+        except Exception as e:  # noqa: BLE001 — Yahoo fora: só os itens daquele lote ficam sem dado
+            erros.append(str(e))
+    return out, ("Yahoo: " + "; ".join(erros)) if erros else None
 
 
 def _fred() -> tuple[dict[str, pd.Series], str | None]:

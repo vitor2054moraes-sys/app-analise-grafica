@@ -89,7 +89,7 @@ function Conteudo({ r, p, setP }: { r: Risco; p: P; setP: (p: P) => void }) {
       </div>
       {m?.leitura && <div className="aviso-linha">{m.leitura}</div>}
       <p className="nota">{r.nota}</p>
-      <AvisoFerramenta ferramenta="FinceptTerminal">
+      <AvisoFerramenta>
         {t("Omega, Ulcer Index e Information Ratio descrevem o passado com regras fixas — não são recomendação de investimento.")}
       </AvisoFerramenta>
     </>

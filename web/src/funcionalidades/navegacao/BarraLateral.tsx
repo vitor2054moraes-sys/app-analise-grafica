@@ -10,7 +10,7 @@ import { Logo } from "../acesso/Entrada";
 
 export type Area = "ativo" | "mercado" | "carteiras";
 export type PaginaAtivo = "visao" | "grafico" | "rsi" | "liquidez" | "setups" | "gestao";
-export type PaginaMercado = "valor" | "rastreador" | "macro" | "radar" | "sopr" | "cripto";
+export type PaginaMercado = "valor" | "rastreador" | "macro" | "mundo" | "radar" | "sopr" | "cripto";
 export type PaginaSistema = "agenda" | "bilhetes" | "admin" | "seguranca" | "conta" | "uso" | "alertas";
 export type Pagina = PaginaAtivo | PaginaMercado | "carteiras" | PaginaSistema;
 
@@ -29,6 +29,7 @@ export const ABAS_MERCADO: Item<PaginaMercado>[] = [
   { id: "valor", nome: tt("Valor de mercado"), dica: tt("Quem ganhou e quem perdeu valor, por setor") },
   { id: "rastreador", nome: tt("Rastreador"), dica: tt("Fórmula sobre os preços: quem passa nela agora e o que aconteceu depois, no passado") },
   { id: "macro", nome: tt("Tendência macro"), dica: tt("Bolsa, juros, dólar, crédito, commodities e cripto: em que tendência cada um está") },
+  { id: "mundo", nome: tt("Mundo e inflação"), dica: tt("Risco geopolítico no noticiário, inflação e juro real do Brasil e dos EUA") },
   { id: "radar", nome: tt("Radar de capital"), dica: tt("Para onde o capital grande está indo") },
   { id: "sopr", nome: tt("Cripto on-chain (SOPR)"), dica: tt("Quem vendeu bitcoin, vendeu no lucro ou no prejuízo?") },
   { id: "cripto", nome: tt("Cripto ao vivo"), dica: tt("Livro, paredes, liquidações e RSI ao vivo (Hyperliquid) — mede e conta, não prevê direção") },

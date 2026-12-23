@@ -131,7 +131,7 @@ export function AbaMacro() {
                 </table>
               </div>
               <p className="nota">{d.nota} Fontes: {d.fonte}.</p>
-              <AvisoFerramenta ferramenta="FinceptTerminal" />
+              <AvisoFerramenta />
             </>
           );
         }}

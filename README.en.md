@@ -31,6 +31,9 @@ there is no statistical edge, the screen says so.
 - **Full chart:** 1-minute to monthly bars over the whole history. Pattern analysis recognizes 15 chart patterns and
   shows where each number comes from.
 - **Setups:** backtests of 24 classic trading setups on both sides, with costs, each one tested against chance.
+- **World and inflation:** geopolitical risk in the news (GPR index), IPCA, IGP-M, CPI and real rates in Brazil and the US.
+- **Relationship map and simulated portfolio:** which assets move together, and practice with fictitious money (in the
+  browser only, no broker).
 - **Screener:** formulas in the app's own language (`ifr(14) < 30 e fechamento > mm(fechamento, 200)`, or
   `ta.rsi(close, 14) < 30 and close > ta.sma(close, 200)`) over the 500 largest stocks, crypto or a portfolio.
 - **Liquidity, portfolios and alerts:** liquidity zones, a live crypto order book, and moving-average, zone and

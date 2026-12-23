@@ -65,6 +65,7 @@ def test_rota_com_uma_fonte_fora(monkeypatch):
     serie = _serie(np.linspace(100, 150, 400))
 
     def barras(tickers, intervalo):
+        assert len({bl.calendario(t) for t in tickers}) == 1     # a regra do lote de verdade (sessão 49: o DXY derrubava tudo)
         c = pd.DataFrame({t: serie for t in tickers})
         return {"close": c}
     monkeypatch.setattr(bl, "barras", barras)
@@ -80,6 +81,7 @@ def test_rota_com_uma_fonte_fora(monkeypatch):
     j = r.json()
     por_id = {i["id"]: i for i in j["itens"]}
     assert por_id["spx"]["ok"] and por_id["spx"]["longo"] == "alta" and por_id["stable"]["ok"]
+    assert por_id["dxy"]["ok"] and por_id["brent"]["ok"] and por_id["btc"]["ok"]
     assert por_id["selic"]["ok"] and por_id["selic"]["longo"] == "alta"                # BCB no ar
     assert not por_id["hy"]["ok"] and por_id["hy"]["motivo"] == "fonte fora agora"     # só o FRED ficou sem dado
     assert any("FRED" in a for a in j["avisos"])

@@ -31,6 +31,9 @@ Quando não há vantagem estatística, a tela diz isso.
 - **Gráfico completo:** de 1 minuto a mensal, com todo o histórico. A análise gráfica reconhece 15 figuras e mostra de
   onde veio cada número.
 - **Setups:** backtest de 24 setups clássicos nos dois lados, com custo, cada um testado contra o acaso.
+- **Mundo e inflação:** risco geopolítico no noticiário (índice GPR), IPCA, IGP-M, CPI e juro real do Brasil e dos EUA.
+- **Mapa de relações e carteira simulada:** quais ativos da carteira andam juntos, e treino com dinheiro fictício (só no
+  navegador, sem corretora).
 - **Rastreador:** fórmulas numa linguagem própria (`ifr(14) < 30 e fechamento > mm(fechamento, 200)`) sobre as 500
   maiores ações, cripto ou uma carteira.
 - **Liquidez, carteiras e alertas:** regiões de liquidez, livro de ofertas de cripto ao vivo, alertas de média, de

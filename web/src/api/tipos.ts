@@ -766,6 +766,28 @@ export interface ItemMacro {
 export interface LeituraMacro { total: number; apetite?: string[]; aversao?: string[]; transicao?: string[]; texto: string }
 export interface TendenciaMacro { itens: ItemMacro[]; leitura: LeituraMacro; avisos: string[]; ate: string | null; nota: string; fonte: string }
 
+// ---------------------------------------------------------------- mundo e inflação, mapa de relações (sessão 49)
+export type FaixaGeopolitica = "muito_alto" | "alto" | "normal" | "baixo";
+export type Geopolitica = { credito: string; pagina: string } & ({ ok: false; motivo: string } | {
+  ok: true; ate: string; dia: number; media30: number; percentil: number; faixa: FaixaGeopolitica; anos_percentil: number;
+  var_30d: number | null; var_1a: number | null; ameacas: number | null; atos: number | null;
+  serie: [string, number][]; picos: { data: string; valor: number }[];
+});
+export interface ItemInflacao {
+  id: "ipca" | "igpm" | "cpi"; pais: "BR" | "US"; ok: boolean; motivo?: string; mes?: string; doze?: number; doze_ha_1a?: number | null;
+  no_mes?: number | null; mes_do_dado?: string | null; serie?: [string, number][];
+}
+export interface Inflacao {
+  itens: ItemInflacao[]; avisos: string[]; juros: { pais: "BR" | "US"; juro: number | null; inflacao: number | null; real: number | null }[];
+}
+export type PeriodoRelacoes = "3m" | "6m" | "1a";
+export interface ParRelacao { a: string; b: string; r: number }
+export type MapaRelacoes = { periodo: PeriodoRelacoes; sem_dados?: string[]; fora?: string[]; dias: number } & (
+  { ok: false; motivo: "poucos_ativos" | "poucos_dias" } | {
+    ok: true; de: string; ate: string; ativos: string[]; matriz: number[][]; grupos: string[][]; sozinhos: string[];
+    espinha: ParRelacao[]; opostos: ParRelacao[]; media: number; corte_grupo: number; limiar_ruido: number;
+  });
+
 // ---------------------------------------------------------------- rastreadores salvos (sessão 23)
 export interface RastreadorSalvo {
   id: string; nome: string; formula: string; universo: UniversoRastreador; carteira_id: string | null;
