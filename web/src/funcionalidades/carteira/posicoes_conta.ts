@@ -43,6 +43,32 @@ export function calcular(ops: Operacao[]): Map<string, Posicao> {
   return out;
 }
 
+/** Sessão 51: o que foi vendido e o resultado de cada mês, por moeda, do mais novo ao mais antigo. Só os fatos: isenção, alíquota e compensação
+ *  dependem do tipo do ativo e da regra do ano, e o app não calcula imposto. `noMesmoDia`: comprou e vendeu o mesmo ativo no mesmo dia, que a
+ *  Receita trata à parte. */
+export interface Mes { mes: string; moeda: Moeda; vendido: number; resultado: number; noMesmoDia: boolean }
+
+export function porMes(ops: Operacao[]): Mes[] {
+  const meses = new Map<string, Mes>();
+  const estado = new Map<string, { q: number; investido: number }>();
+  const compras = new Set(ops.filter((o) => o.lado === "compra").map((o) => `${o.ticker} ${o.data}`));
+  for (const o of [...ops].sort((a, b) => a.data.localeCompare(b.data))) {
+    const e = estado.get(o.ticker) ?? { q: 0, investido: 0 };
+    estado.set(o.ticker, e);
+    if (o.lado === "compra") { e.q += o.quantidade; e.investido += o.quantidade * o.preco + o.custos; continue; }
+    const q = Math.min(o.quantidade, e.q), medio = e.q ? e.investido / e.q : 0, moeda = moedaDe(o.ticker), chave = `${o.data.slice(0, 7)} ${moeda}`;
+    const m = meses.get(chave) ?? { mes: o.data.slice(0, 7), moeda, vendido: 0, resultado: 0, noMesmoDia: false };
+    m.vendido += o.quantidade * o.preco;
+    m.resultado += q * (o.preco - medio) - o.custos;
+    m.noMesmoDia ||= compras.has(`${o.ticker} ${o.data}`);
+    meses.set(chave, m);
+    e.investido -= q * medio;
+    e.q -= q;
+    if (e.q <= 1e-12) { e.q = 0; e.investido = 0; }
+  }
+  return [...meses.values()].sort((a, b) => b.mes.localeCompare(a.mes) || a.moeda.localeCompare(b.moeda));
+}
+
 /** Sessão 29: totais POR MOEDA — R$ (B3) e US$ (EUA e cripto) não se somam sem câmbio; um par de câmbio vale na moeda de
  *  cotação dele (sessão 30). O peso de cada posição é a parte do valor na MESMA moeda. Ordem: US$, R$ e as outras. */
 export interface Totais { moeda: Moeda; investido: number; valor: number; resultado: number; realizado: number; hoje: number }

@@ -9,7 +9,8 @@ import { useCarteira } from "../../api/cliente";
 import type { ItemCarteira } from "../../api/tipos";
 import { Painel } from "../../componentes/base";
 import { data, dinheiro, moedaDe, precoEm, type Moeda } from "../../util/formato";
-import { calcular, numero, porMoeda, valida, type Operacao } from "./posicoes_conta";
+import { lerXlsx, operacoesDaB3, type Importacao } from "./importar_b3";
+import { calcular, numero, porMes, porMoeda, valida, type Operacao } from "./posicoes_conta";
 
 const chave = (cid: string) => `analisegrafica-posicoes-v1:${cid}`;
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");   // AAAA-MM-DD no fuso de quem usa (não em UTC)
@@ -38,6 +39,8 @@ export function PainelPosicoes({ cid, abrir }: { cid: string; abrir: (t: string)
   const [custos, setCustos] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [verOps, setVerOps] = useState(false);
+  const [verMeses, setVerMeses] = useState(false);
+  const [daB3, setDaB3] = useState<(Importacao & { fora: string[] }) | null>(null);
   const atual = ticker || itens[0]?.ticker || "";
 
   const gravar = (novas: Operacao[]) => {
@@ -92,6 +95,20 @@ export function PainelPosicoes({ cid, abrir }: { cid: string; abrir: (t: string)
       gravar(lidas);
     }).catch(() => setErro("não é um arquivo de posições do Análise Gráfica (ou está corrompido)"));
   };
+
+  // sessão 51: o arquivo da B3 é lido aqui mesmo, no navegador. Nada dele vai para o servidor
+  const importarDaB3 = async (arq: File | undefined) => {
+    if (!arq) return;
+    setErro(null); setDaB3(null);
+    try {
+      const r = operacoesDaB3(await lerXlsx(new Uint8Array(await arq.arrayBuffer())), ops);
+      if (r.novas.length) gravar([...ops, ...r.novas]);
+      const naCarteira = new Set(itens.map((i) => i.ticker));
+      setDaB3({ ...r, fora: [...new Set(r.novas.map((o) => o.ticker))].filter((x) => !naCarteira.has(x)).sort() });
+    } catch (e) { setErro(`arquivo da B3: ${e instanceof Error ? e.message : "não consegui ler"}`); }
+  };
+  const meses = useMemo(() => porMes(ops), [ops]);
+  const nomeDoMes = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
   return (
     <Painel titulo="Posições" subtitulo="Compras e vendas, preço médio e resultado. Ficam SÓ neste navegador — quantidade, preço pago e valor não vão para o servidor.">
@@ -168,11 +185,43 @@ export function PainelPosicoes({ cid, abrir }: { cid: string; abrir: (t: string)
       <div className="linha-controles" style={{ marginTop: 10, alignItems: "center" }}>
         {ops.length > 0 && <button type="button" className="botao fantasma pequeno" aria-expanded={verOps} onClick={() => setVerOps((v) => !v)}>
           {verOps ? "Esconder as operações" : `Ver as ${ops.length} operações`}</button>}
+        {meses.length > 0 && <button type="button" className="botao fantasma pequeno" aria-expanded={verMeses} onClick={() => setVerMeses((v) => !v)}>
+          {verMeses ? "Esconder as vendas por mês" : "Ver as vendas por mês"}</button>}
+        <label className="botao fantasma pequeno" style={{ cursor: "pointer" }}>Importar da B3 (Excel)
+          <input type="file" accept=".xlsx" style={{ display: "none" }} onChange={(e) => { void importarDaB3(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
         {ops.length > 0 && <button type="button" className="botao fantasma pequeno" onClick={exportar}>Baixar cópia (arquivo)</button>}
         <label className="botao fantasma pequeno" style={{ cursor: "pointer" }}>Carregar cópia
           <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => { importar(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       </div>
+      {daB3 && (
+        <div className="nota" role="status" style={{ marginTop: 8 }}>
+          <p><b>{daB3.novas.length === 0 ? "Nenhuma operação nova no arquivo." : daB3.novas.length === 1 ? "1 operação importada." : `${daB3.novas.length} operações importadas.`}</b>
+            {daB3.repetidas > 0 && ` ${daB3.repetidas} já estava${daB3.repetidas > 1 ? "m" : ""} aqui.`} O arquivo não traz corretagem e taxas: some à mão, se quiser.</p>
+          {daB3.fora.length > 0 && <p>Para ver o preço de agora, ponha na carteira (vista “Ativos”): {daB3.fora.map((x) => x.replace(".SA", "")).join(", ")}.</p>}
+          {daB3.ignoradas.length > 0 && (
+            <details><summary>{daB3.ignoradas.length === 1 ? "1 linha ficou de fora" : `${daB3.ignoradas.length} linhas ficaram de fora`}</summary>
+              <ul>{daB3.ignoradas.slice(0, 100).map((i) => <li key={i.linha}>linha {i.linha}, {i.ativo}: {i.motivo}</li>)}</ul></details>
+          )}
+          <p>Desdobramento, grupamento e bonificação não estão nesse arquivo: se um ativo passou por isso, confira a quantidade.</p>
+        </div>
+      )}
+      {verMeses && meses.length > 0 && (
+        <div className="tabela-rolagem">
+          <table className="dados compacta">
+            <caption className="nota">O que você vendeu e o resultado pelo preço médio. O app não calcula imposto: isenção, alíquota e prejuízo a compensar dependem do
+              tipo do ativo e da regra do ano. Confira com a Receita ou com um contador.</caption>
+            <thead><tr><th>Mês</th><th>Vendido</th><th>Resultado</th><th>Compra e venda no mesmo dia</th></tr></thead>
+            <tbody>
+              {meses.map((m) => (
+                <tr key={m.mes + m.moeda}><td>{nomeDoMes(m.mes)}</td><td className="num">{dinheiro(m.vendido, false, m.moeda)}</td>
+                  <td className="num">{sinal(m.resultado, em(m.moeda))}</td><td>{m.noMesmoDia ? "sim: conta separada para a Receita" : "não"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {verOps && (
         <div className="tabela-rolagem">
           <table className="dados compacta">

@@ -32,6 +32,8 @@ there is no statistical edge, the screen says so.
   shows where each number comes from.
 - **Setups:** backtests of 24 classic trading setups on both sides, with costs, each one tested against chance.
 - **World and inflation:** geopolitical risk in the news (GPR index), IPCA, IGP-M, CPI and real rates in Brazil and the US.
+- **Import from B3:** the trades spreadsheet from the Brazilian exchange's investor portal loads into the portfolio at once, with
+  sales and results per month. The file is read in the browser and never reaches the server. The app does not compute taxes.
 - **Relationship map and simulated portfolio:** which assets move together, and practice with fictitious money (in the
   browser only, no broker).
 - **Screener:** formulas in the app's own language (`ifr(14) < 30 e fechamento > mm(fechamento, 200)`, or

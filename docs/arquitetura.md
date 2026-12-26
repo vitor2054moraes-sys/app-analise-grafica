@@ -918,6 +918,23 @@ copiar para um projeto MIT.
 e o app não contorna bloqueio. Corretora ao vivo: regra do projeto. Mineração de fatores por aprendizado de máquina: contraria o
 princípio 2. Explicação por IA: pede chave paga e dependência nova, e espera a decisão do usuário.
 
+### ADR-46 — Importar as operações da B3 no navegador (25/12/2026)
+
+**Contexto.** As Posições só aceitavam uma operação por vez. Quem tem anos de bolsa não digita centenas de linhas, e a sincronização com a B3 é o que
+os concorrentes brasileiros mais anunciam. A ligação automática com a B3 é para empresa contratada e mandaria os dados do cliente pelo nosso servidor.
+
+**Decisão.** O cliente baixa o arquivo *Negociação* (Excel) na Área do Investidor e o app o lê **no navegador**, sem biblioteca: `importar_b3.ts` abre o zip
+com o `DecompressionStream` do navegador e lê só a tabela de textos e a primeira planilha. Quantidade e preço pago continuam fora do servidor (sessão 23).
+
+- **Reimportar não duplica:** o código de cada operação é feito dos dados dela e da ordem entre as iguais do mesmo dia. Duas compras iguais são duas.
+- **O que não entra aparece na tela com o motivo:** opção, termo, futuro, recibo e linha ilegível. Nunca some em silêncio.
+- **No mesmo dia, a compra vai antes da venda:** o arquivo não traz a hora, e a ordem contrária faria a venda parecer maior do que a posição.
+- **Limites de tamanho** no arquivo, no que ele vira ao abrir e nas linhas: um zip pequeno pode crescer até travar a aba.
+- **Vendas por mês sem imposto:** isenção, alíquota e compensação dependem do tipo do ativo e da regra do ano. O app mostra os fatos e diz isso.
+
+**Consequências.** Desdobramento, grupamento, bonificação e taxas não vêm nesse arquivo; a tela avisa. As colunas foram conferidas em dois projetos abertos
+(`guilhermecgs/ir` e `matheusmongarde/carteirada`), sem copiar código, e **ainda não num arquivo de verdade**.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
