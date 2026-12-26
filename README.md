@@ -8,7 +8,7 @@ Ações e ETFs dos EUA, B3, cripto e câmbio. Python (FastAPI) + React/TypeScrip
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
 ![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-450%20sem%20internet-2E7D32)
+![Testes](https://img.shields.io/badge/testes-mais%20de%20500%20sem%20internet-2E7D32)
 
 🇺🇸 [Read in English](README.en.md)
 
@@ -121,7 +121,7 @@ python -m analisegrafica app
 
 - **Primeiro acesso:** um código de uso único fica num arquivo da pasta de dados local, e com ele se cria a conta de
   administrador.
-- **Testes:** `python -m pytest -q` roda 450 testes sem internet. No `web/`, `npm run typecheck` e `npm run teste`.
+- **Testes:** `python -m pytest -q` roda mais de 500 testes sem internet. No `web/`, `npm run typecheck` e `npm run teste`.
 
 ## Dados e limites
 - **Fontes:** Yahoo Finance (pelo `yfinance`), SEC (13F e Form 4), FINRA, FRED, Nasdaq, Deribit, Hyperliquid, OKX,

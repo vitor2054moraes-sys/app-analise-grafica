@@ -8,7 +8,7 @@ US stocks and ETFs, Brazil's B3, crypto and FX. Python (FastAPI) + React/TypeScr
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
 ![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-450%20offline-2E7D32)
+![Tests](https://img.shields.io/badge/tests-500%2B%20offline-2E7D32)
 
 🇧🇷 [Leia em português](README.md) · The user interface is in Portuguese.
 
@@ -106,7 +106,7 @@ export ANALISE_CHAVE_MESTRA="$(python -m analisegrafica chave-mestra | tail -n 1
 python -m analisegrafica app
 ```
 
-Tests: `python -m pytest -q` (450, offline); in `web/`, `npm run typecheck` and `npm run teste`.
+Tests: `python -m pytest -q` (more than 500, offline); in `web/`, `npm run typecheck` and `npm run teste`.
 
 ## Data and limits
 - **Sources:** Yahoo Finance (through `yfinance`), the SEC (13F and Form 4), FINRA, FRED, Nasdaq, Deribit, Hyperliquid,
