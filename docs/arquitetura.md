@@ -935,6 +935,25 @@ com o `DecompressionStream` do navegador e lê só a tabela de textos e a primei
 **Consequências.** Desdobramento, grupamento, bonificação e taxas não vêm nesse arquivo; a tela avisa. As colunas foram conferidas em dois projetos abertos
 (`guilhermecgs/ir` e `matheusmongarde/carteirada`), sem copiar código, e **ainda não num arquivo de verdade**.
 
+### ADR-47 — O fechamento diário do câmbio no dia certo (26/12/2026)
+
+**Contexto.** Nos pares do Yahoo ("USDBRL=X"), o "Close" das barras diárias passadas é o preço do começo do dia, e não o do fim. Desde a sessão 49 só o mapa de
+relações corrigia isso. O resto do app lia o câmbio um dia atrasado: a comparação de ativos, o beta, as médias, os setups, a variação do dia na carteira e o
+fechamento de ontem nos alertas.
+
+**Decisão.** A correção fica na origem, em `dados/cambio.py`, e vale para todo mundo que lê o diário:
+
+- **O fechamento de um dia é a abertura do seguinte.** Contra as velas de 1 hora, em dois meses, o erro mediano caiu de 45,9 para 3,3 pontos-base no USD/BRL, de 26,6
+  para 3,0 no EUR/USD e de 16,7 para 1,8 no USD/JPY.
+- **A última barra usa o preço mais recente das velas de 1 hora.** Se ele não vier, a barra sai. O "Close" dela não serve de reserva: não dá para saber se é o preço
+  de agora ou o do começo do dia.
+- **A semana e o mês são refeitos do diário corrigido,** sem pedir outra coisa ao Yahoo.
+- **O índice do dólar (DX-Y.NYB) não muda:** ele vem certo da fonte.
+- **O que estava guardado com o fechamento errado não é usado:** as chaves do cache dos pares mudaram de nome.
+
+**Consequências.** A relação do USD/BRL com ITUB4 no último ano passou de 0,03 para −0,68, e a do EUR/USD com o FXE, de −0,04 para 0,89. O segundo é a prova: o FXE é
+um fundo que guarda euros. Cada leitura do câmbio faz um pedido a mais ao Yahoo, guardado por 2 minutos. Setups e médias do câmbio dão números diferentes dos de antes.
+
 ## Onde mexer para…
 
 | Quero… | Arquivo |
@@ -983,6 +1002,7 @@ com o `DecompressionStream` do navegador e lê só a tabela de textos e a primei
 | a conta das posições da carteira | `web/src/funcionalidades/carteira/posicoes_conta.ts` (+ `web/testes/posicoes.test.mjs`, `npm run teste`) |
 | um tipo de evento no pós-evento | `analisegrafica/dados/eventos.py` → `passados()` + texto em `analise/pos_evento._o_que_foi()` + letra em `LateralEventos.SIGLA` |
 | a lista "Brasil (B3)" do topo | `analisegrafica/dados/catalogo.B3` (+ `REVISADO_B3`); subtipo em `catalogo.subtipo_b3` |
+| o fechamento diário do câmbio | `analisegrafica/dados/cambio.py` (`corrigir`, `ultimos`); quem lê o diário de um par passa por ele |
 | a lista "Moedas" do topo | `analisegrafica/dados/catalogo.MOEDAS` (+ `REVISADO_MOEDAS`); símbolos e casas em `ativos.SIMBOLOS`/`casas_preco` e, na tela, `util/formato.ts` (os dois iguais) |
 | o que muda quando o ativo é da B3 (fuso, fechamento, referência, moeda) | `analisegrafica/ativos.Ativo` (`eh_b3`, `fuso`, `fechamento`, `moeda`, `benchmark`); na tela, `moedaDe`/`precoEm` em `web/src/util/formato.ts` |
 | o segundo fator e os códigos de recuperação (quantos, formato, quem é obrigado) | `analisegrafica/acesso/recuperacao.py` (`QUANTOS`, `novo_codigo`) e `contas.precisa_2fa`; tela `web/src/funcionalidades/acesso/SegundoFator.tsx` |

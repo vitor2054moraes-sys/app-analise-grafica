@@ -18,7 +18,7 @@ import pandas as pd
 import yfinance as yf
 
 from .. import cache
-from . import precos, valor_mercado
+from . import cambio, precos, valor_mercado
 
 TIPOS = {"acoes": "Ações", "criptos": "Criptos", "reits": "REITs", "etfs": "ETFs", "renda_fixa": "Renda fixa",
          "b3": "Brasil (B3)", "moedas": "Moedas"}
@@ -139,7 +139,7 @@ VALIDADE_COTACAO_H = 0.25
 
 
 def _chave_cotacao(t: str) -> str:
-    return f"cotacao_v2_{t}"
+    return f"cotacao_{'v3' if cambio.eh_par(t) else 'v2'}_{t}"
 
 
 def _baixar_cotacoes(tickers: list[str]) -> dict[str, dict]:
@@ -147,14 +147,20 @@ def _baixar_cotacoes(tickers: list[str]) -> dict[str, dict]:
     out = {}
     if df is None or df.empty:
         return out
+    agora = cambio.ultimos([t for t in tickers if cambio.eh_par(t)])
     for t in tickers:
         try:
-            c = df[t]["Close"] if isinstance(df.columns, pd.MultiIndex) else df["Close"]
+            d = df[t] if isinstance(df.columns, pd.MultiIndex) else df
+            c = d["Close"]
         except KeyError:
             continue
-        c = c.copy()
         idx = pd.DatetimeIndex(c.index)
-        c.index = idx.tz_localize(None) if idx.tz is not None else idx
+        idx = idx.tz_localize(None) if idx.tz is not None else idx
+        if cambio.eh_par(t):                                  # o fechamento do dia certo, e o preço de agora na última barra (sessão 54)
+            d = d.rename(columns=str.lower)[cambio.PRECOS].set_axis(idx.normalize()).dropna()
+            c = cambio.corrigir(d[~d.index.duplicated(keep="last")], agora.get(t))["close"]
+        else:
+            c = c.set_axis(idx)
         r = resumo_fechamentos(c)
         if r:
             out[t] = r

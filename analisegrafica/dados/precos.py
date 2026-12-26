@@ -13,6 +13,7 @@ import yfinance as yf
 
 from .. import cache
 from ..ativos import sem_volume
+from . import cambio
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -41,13 +42,19 @@ def diario(ticker: str, anos: int = 5) -> pd.DataFrame:
         # o pedido de N anos às vezes vem sem o último pregão: completa com o recente
         rec = _baixa("1mo")
         novos = rec[rec.index > df.index.max()] if len(df) else rec
-        return pd.concat([df, novos]).sort_index()
+        df = pd.concat([df, novos]).sort_index()
+        return cambio.corrigir(df, cambio.ultimo(ticker)) if cambio.eh_par(ticker) else df
 
-    chave = f"diario_{ticker}_{anos}y"
+    chave = _chave("diario", ticker, f"{anos}y")
     return cache.memo(chave, validade_diario(ticker, cache.idade_horas(chave)), baixar)
 
 
 VALIDADE_DIARIO_H = 4
+
+
+def _chave(tipo: str, ticker: str, resto: str) -> str:
+    """Nos pares de câmbio, "_v2": o que foi guardado antes da sessão 54 tem o fechamento no dia errado."""
+    return f"{tipo}_{ticker}_{resto}{'_v2' if cambio.eh_par(ticker) else ''}"
 
 
 def ultimo_fechamento(ticker: str, agora: pd.Timestamp | None = None) -> pd.Timestamp:
@@ -204,15 +211,18 @@ def historico_grafico(ticker: str, intervalo: str) -> pd.DataFrame:
         raise ValueError(f"tempo gráfico inválido: {intervalo!r}")
     if intervalo in ("1m", "5m", "15m", "60m"):
         return intraday(ticker, intervalo)
+    if cambio.eh_par(ticker) and intervalo != "1d":          # a semana e o mês do câmbio saem do diário já corrigido
+        return cambio.juntar(historico_grafico(ticker, "1d"), intervalo)
 
     def baixar(**janela):
         df = _padronizar(yf.Ticker(ticker).history(interval=intervalo, auto_adjust=True, **(janela or {"period": "max"})), ticker)
         df.index = pd.DatetimeIndex(df.index.tz_localize(None).normalize(), name="data")
-        return df[~df.index.duplicated(keep="last")]
+        df = df[~df.index.duplicated(keep="last")]
+        return cambio.corrigir(df, cambio.ultimo(ticker)) if cambio.eh_par(ticker) else df
 
     # sessão 14: vencido, baixa só as últimas barras e emenda (conferindo as barras em comum: se um dividendo ou
     # desdobramento reajustou o passado, baixa tudo de novo — o histórico é ajustado por dividendos)
-    chave = f"historico_{ticker}_{intervalo}"
+    chave = _chave("historico", ticker, intervalo)
     # sessão 22 (revisão ECC): no diário, o mesmo cuidado de `diario` — gravado com o pregão aberto vence no fechamento
     horas = validade_diario(ticker, cache.idade_horas(chave)) if intervalo == "1d" else 24
     fresco = cache.ler(chave, horas)
@@ -267,6 +277,11 @@ def barras(ticker: str, periodo: str) -> pd.DataFrame:
         ultimos = {"5m": 1, "15m": 5, "60m": 22}[intervalo]
         manter = sorted(dias.unique())[-ultimos:]
         return df[dias.isin(manter).to_numpy()]
+
+    if cambio.eh_par(ticker):                                 # o mesmo histórico corrigido do gráfico completo, cortado na janela
+        df = historico_grafico(ticker, intervalo)
+        n, unidade = int(janela[:-2] if janela.endswith("mo") else janela[:-1]), "months" if janela.endswith("mo") else "years"
+        return df[df.index >= df.index[-1] - pd.DateOffset(**{unidade: n})] if len(df) else df
 
     def baixar():
         df = _padronizar(yf.Ticker(ticker).history(period=janela, interval=intervalo, auto_adjust=True), ticker)

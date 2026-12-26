@@ -187,11 +187,12 @@ def test_dia_furado_na_fonte_nao_apaga_as_medias():
 
 
 def test_cambio_entra_no_dia_certo():
-    """O "fechamento" diário de um par =X no Yahoo é o do começo do dia: sem corrigir, a relação some."""
+    """O "fechamento" diário de um par =X no Yahoo é o do começo do dia: sem corrigir, a relação some (dados/cambio.py)."""
+    from analisegrafica.dados import cambio
     f = _fech()["AAA"]
-    par = f.shift(1).dropna()                                      # como a fonte entrega: um dia atrasado
-    fora = pd.DataFrame({"ETF": f, "PAR": par}).dropna()
+    f = f[f.index.weekday < 5]
+    cru = pd.DataFrame({"open": f.shift(1).bfill(), "close": f.shift(1).bfill()}).assign(high=f * 1.01, low=f * 0.98, volume=0)    # como a fonte entrega
+    fora = pd.DataFrame({"ETF": f, "PAR": cru["close"]}).dropna()
     assert abs(mapa_relacoes.calcular(fora, "1a")["espinha"][0]["r"]) < 0.2
-    certo = pd.DataFrame({"ETF": f, "PAR": smu._fechamento_do_dia(par, s.ativo("EURUSD=X"))})
+    certo = pd.DataFrame({"ETF": f, "PAR": cambio.corrigir(cru, float(f.iloc[-1]))["close"]})
     assert mapa_relacoes.calcular(certo, "1a")["espinha"][0]["r"] == pytest.approx(1)
-    assert smu._fechamento_do_dia(par, s.ativo("DX-Y.NYB")).equals(par)

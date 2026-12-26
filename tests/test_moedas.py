@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from analisegrafica import alertas_email as ae
-from analisegrafica import config
+from analisegrafica import cache, config
 from analisegrafica.ativos import Ativo, casas_preco, classificar, moeda_cotacao, normalizar, par, sem_volume
 from analisegrafica.api import servicos, servicos_alertas as sa
 from analisegrafica.dados import barras_lote as bl
@@ -71,14 +71,18 @@ def test_tipo_moedas_no_catalogo_e_na_busca():
 
 
 # ------------------------------------------------------------------ cotações dos alertas
-def test_cotacao_do_cambio_pelo_download_diario(monkeypatch):
+def test_cotacao_do_cambio_pelo_download_diario(monkeypatch, tmp_path):
     chamadas = []
+    monkeypatch.setattr(cache, "CACHE", tmp_path)
 
     def baixar(tickers, **k):
-        chamadas.append(list(tickers))
+        chamadas.append((list(tickers), k["interval"]))
+        if k["interval"] == "60m":                               # sessão 54: o preço de agora do câmbio vem das velas de 1 hora
+            return pd.concat({t: pd.DataFrame({"Close": [5.59, 5.6012]}, index=pd.date_range("2026-12-02 14:00", periods=2, freq="h", tz="UTC"))
+                              for t in tickers}, axis=1)
         idx = pd.to_datetime(["2026-11-30", "2026-12-01", "2026-12-02"])
         return pd.concat({t: pd.DataFrame({"Open": [5.5, 5.52, 5.56], "High": [5.55, 5.6, 5.62], "Low": [5.45, 5.5, 5.54],
-                                           "Close": [5.52, 5.56, 5.6012], "Volume": [0, 0, 0]}, index=idx) for t in tickers}, axis=1)
+                                           "Close": [5.5, 5.52, 5.56], "Volume": [0, 0, 0]}, index=idx) for t in tickers}, axis=1)
 
     monkeypatch.setattr(vm.yf, "download", baixar)
     vm._COT_DIA.clear()
@@ -86,7 +90,7 @@ def test_cotacao_do_cambio_pelo_download_diario(monkeypatch):
     monkeypatch.setattr(vm, "cotacoes", lambda lote, ts: pedidos.setdefault(lote, list(ts)) and {})
     out = sa._cotacoes(["USDBRL=X", "EURUSD=X", "NVDA"])
     assert sa._lote("usdbrl=x") == "moedas" and sa._lote("DX-Y.NYB") == "moedas"
-    assert chamadas == [["USDBRL=X", "EURUSD=X"]] and "moedas" not in pedidos
+    assert chamadas == [(["USDBRL=X", "EURUSD=X"], "1d"), (["USDBRL=X", "EURUSD=X"], "60m")] and "moedas" not in pedidos
     assert out["USDBRL=X"] == {"data": "2026-12-02", "preco": 5.6012, "anterior": 5.56, "minima": 5.54, "maxima": 5.62}
     vm._COT_DIA.clear()
 

@@ -9,6 +9,7 @@
   Paulo (10:00–14:00 e 14:00 ao fechamento).
 - Quatro calendários que não se misturam num lote: cripto (24/7), câmbio (24 h nos dias úteis; sessão 30), EUA e B3
   (feriados e horários diferentes). No câmbio, 4 h = blocos a partir de 00:00 UTC, como na cripto.
+- O fechamento diário dos pares de câmbio vem um dia atrasado da fonte e é corrigido em `cambio.py` (sessão 54).
 - Índice das barras: intradiário em UTC (sem fuso); diário e semanal pela data.
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ import pandas as pd
 import yfinance as yf
 
 from .. import cache
-from . import valor_mercado as dd_vm
+from . import cambio, valor_mercado as dd_vm
 
 log = logging.getLogger(__name__)
 CAMPOS = ("open", "high", "low", "close", "volume")
@@ -55,8 +56,10 @@ def calendario(t: str) -> str:
 
 def _baixar(tickers: list[str], intervalo: str) -> dict[str, pd.DataFrame]:
     conf = INTERVALOS[intervalo]
+    # a semana do câmbio é refeita do diário corrigido
+    velas = "1d" if intervalo == "1sem" and calendario(tickers[0]) == "cambio" else conf["yf"]
     with dd_vm._TRAVA_LOTE:
-        d = yf.download(tickers, period=conf["periodo"], interval=conf["yf"], auto_adjust=True, actions=False,
+        d = yf.download(tickers, period=conf["periodo"], interval=velas, auto_adjust=True, actions=False,
                         progress=False, threads=True, group_by="column")
     if d is None or d.empty:
         return {k: pd.DataFrame(columns=tickers) for k in CAMPOS}
@@ -143,6 +146,8 @@ def _arrumar(lote: dict[str, pd.DataFrame], intervalo: str, cal: str) -> dict[st
         for k in CAMPOS:
             lote[k].index = pd.DatetimeIndex(lote[k].index).tz_convert("UTC").tz_localize(None)
         return lote
+    if cal == "cambio":
+        lote = cambio.corrigir_lote(_por_dia(lote))
     if intervalo == "1sem":
         # o Yahoo às vezes acrescenta uma linha "ao vivo" com a data de hoje no meio da semana (visto em 26/11/2026
         # com 150 criptos): ela é a MESMA semana — junta na segunda-feira (volume pelo maior, para não contar duas vezes)
@@ -151,6 +156,10 @@ def _arrumar(lote: dict[str, pd.DataFrame], intervalo: str, cal: str) -> dict[st
         semana = idx.to_period("W-SUN").start_time
         agg = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "max"}
         return {k: getattr(lote[k].set_axis(idx).groupby(semana), agg[k])() for k in CAMPOS}
+    return _por_dia(lote)
+
+
+def _por_dia(lote: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     for k in CAMPOS:
         idx = pd.DatetimeIndex(lote[k].index)
         lote[k].index = (idx.tz_localize(None) if idx.tz is not None else idx).normalize()
@@ -160,7 +169,9 @@ def _arrumar(lote: dict[str, pd.DataFrame], intervalo: str, cal: str) -> dict[st
 
 def _chave(tickers: list[str], intervalo: str) -> str:
     h = hashlib.sha256(",".join(sorted(tickers)).encode()).hexdigest()[:16]   # só nome de arquivo; SHA-256 por regra da varredura
-    return f"barras_lote_v3_{intervalo}_{h}"   # v3: lotes incompletos de antes ficam para trás
+    # v3: lotes incompletos de antes ficam para trás; v4: o câmbio com o fechamento no dia certo (sessão 54)
+    versao = "v4" if calendario(tickers[0]) == "cambio" and intervalo in ("1d", "1sem") else "v3"
+    return f"barras_lote_{versao}_{intervalo}_{h}"
 
 
 def barras(tickers: list[str], intervalo: str) -> dict[str, pd.DataFrame]:

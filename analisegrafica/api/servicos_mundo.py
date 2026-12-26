@@ -54,13 +54,6 @@ def inflacao_juro_real() -> dict:
                             {"pais": "US", "juro": ff, "inflacao": doze["cpi"], "real": inflacao.juro_real(ff, doze["cpi"])}]})
 
 
-def _fechamento_do_dia(c: pd.Series, a) -> pd.Series:
-    """O fechamento no dia CERTO. Nos pares "=X", o "close" diário do Yahoo é o preço do COMEÇO do dia (medido em
-    23/12/2026: EUR/USD × FXE dá 0,10 no mesmo dia e 0,89 com a data seguinte; USD/BRL × PTAX, o mesmo). Sem isto, o
-    câmbio parece não ter relação com nada. O DXY vem na data certa."""
-    return c.shift(-1).dropna() if a.ticker.upper().endswith("=X") else c
-
-
 def relacoes_carteira(uid: str, cid: str, periodo: str = "1a") -> dict:
     """O mapa de relações dos ativos da carteira. Não guarda nada: é calculado na hora."""
     cart = ac_carteira.ver(uid, cid)  # dono ou "não encontrada"
@@ -69,7 +62,7 @@ def relacoes_carteira(uid: str, cid: str, periodo: str = "1a") -> dict:
     def um(t: str):
         try:
             a = s.ativo(t)
-            return t, _fechamento_do_dia(s.so_fechados(precos.historico_grafico(a.ticker, "1d"), a)["close"], a)
+            return t, s.so_fechados(precos.historico_grafico(a.ticker, "1d"), a)["close"]   # câmbio: já no dia certo (dados/cambio.py)
         except Exception:  # noqa: BLE001 — um ativo sem histórico não derruba o mapa: aparece em "sem_dados"
             return t, None
 

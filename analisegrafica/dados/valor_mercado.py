@@ -25,7 +25,7 @@ from pandas.tseries.holiday import (AbstractHolidayCalendar, GoodFriday, Holiday
                                     sunday_to_monday)
 
 from .. import cache
-from . import http
+from . import cambio, http
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) analise-grafica/0.3", "Accept": "application/json"}
 URL = "https://api.nasdaq.com/api/screener/stocks"
@@ -279,6 +279,7 @@ def cotacoes_diarias(tickers: list[str], fuso: ZoneInfo = _SP) -> dict[str, dict
         return out
     if df is None or df.empty:
         return out
+    agora_cambio = cambio.ultimos([t for t in faltam if cambio.eh_par(t)])
     for t in faltam:
         try:
             barras = (df[t] if isinstance(df.columns, pd.MultiIndex) else df).dropna(subset=["Close"])
@@ -286,6 +287,13 @@ def cotacoes_diarias(tickers: list[str], fuso: ZoneInfo = _SP) -> dict[str, dict
             continue
         if len(barras) < 2:
             continue
+        if cambio.eh_par(t):                                  # sessão 54: sem isto, o alerta compararia com o preço do começo do dia
+            idx = pd.DatetimeIndex(barras.index)
+            barras = barras.set_axis(idx.tz_localize(None).normalize() if idx.tz is not None else idx)
+            certo = cambio.corrigir(barras.rename(columns=str.lower)[cambio.PRECOS], agora_cambio.get(t))
+            barras = certo.rename(columns=str.capitalize)
+            if len(barras) < 2:
+                continue
         hoje, ontem = barras.iloc[-1], barras.iloc[-2]
         dia = pd.Timestamp(barras.index[-1])
         q = {"data": (dia.tz_convert(fuso) if dia.tz is not None else dia).date().isoformat(), "preco": float(hoje["Close"]),
