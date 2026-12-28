@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from analisegrafica.analise import padroes
 from analisegrafica.api import servicos as s
+from analisegrafica.api import servicos_agenda
 from analisegrafica.api.app import criar_app
 
 from conftest import criar_conta, logar
@@ -209,7 +210,7 @@ def test_agenda_recebe_o_contexto(monkeypatch):
     s.contexto.limpar()
     s.padroes.limpar()
     try:
-        res = s._analisar_para_agenda("TESTE", "1a")
+        res = servicos_agenda._analisar_para_agenda("TESTE", "1a")
         assert res["contexto"]["disponivel"] and "contexto" not in s.padroes("TESTE", "1a")   # o cache não foi mexido
     finally:
         s.contexto.limpar()

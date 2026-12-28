@@ -23,6 +23,7 @@ from . import servicos_medo as smd
 from . import servicos_mundo as smu
 from . import servicos_rastreador as sr
 from . import servicos_setups as ss
+from . import servicos_agenda as sag
 from .papeis import papel
 
 Periodo = Literal["10a", "5a", "1a", "6m", "1m", "1s", "1d"]
@@ -302,7 +303,7 @@ async def carteira_renomear(cid: str, pedido: PedidoNomeCarteira, request: Reque
 @carteira.delete("/{cid}", dependencies=[Depends(exigir_app)], summary="Apaga a carteira (e a lista de ativos dela)")
 async def carteira_apagar(cid: str, request: Request):
     await run_in_threadpool(ac_carteira.apagar, _uid(request), cid)
-    await run_in_threadpool(s.carteira_esquecida, cid)
+    await run_in_threadpool(sag.carteira_esquecida, cid)
     return {"ok": True}
 
 
@@ -462,39 +463,39 @@ async def ler_bilhete(tipo: Literal["sessoes", "pregao", "analise", "carteiras"]
 # ------------------------------------------------------------------ agenda da análise gráfica
 @agenda.get("", summary="Agendamentos, relógio do app e tarefa do Windows")
 async def agenda_listar():
-    return await run_in_threadpool(s.agenda_listar)
+    return await run_in_threadpool(sag.agenda_listar)
 
 
 @agenda.post("", status_code=201, dependencies=[Depends(exigir_app)], summary="Cria um agendamento")
 async def agenda_criar(dados: AgendamentoEntrada):
-    return await run_in_threadpool(s.agenda_criar, dados.model_dump(exclude_none=True))
+    return await run_in_threadpool(sag.agenda_criar, dados.model_dump(exclude_none=True))
 
 
 @agenda.post("/carteira", status_code=201, dependencies=[Depends(exigir_app)],
              summary="Agenda o relatório de condições de uma carteira sua (diário, semanal ou mensal)")
 async def agenda_criar_carteira(dados: AgendamentoCarteira, request: Request):
-    return await run_in_threadpool(s.agenda_criar_carteira, request.state.usuario["id"], dados.model_dump(exclude_none=True))
+    return await run_in_threadpool(sag.agenda_criar_carteira, request.state.usuario["id"], dados.model_dump(exclude_none=True))
 
 
 @agenda.put("/{id_}", dependencies=[Depends(exigir_app)], summary="Altera (ex.: pausar/ativar) um agendamento")
 async def agenda_atualizar(id_: str, dados: AgendamentoParcial):
-    return await run_in_threadpool(s.agenda_atualizar, id_, dados.model_dump(exclude_none=True))
+    return await run_in_threadpool(sag.agenda_atualizar, id_, dados.model_dump(exclude_none=True))
 
 
 @agenda.delete("/{id_}", dependencies=[Depends(exigir_app)], summary="Exclui um agendamento")
 async def agenda_remover(id_: str):
-    return await run_in_threadpool(s.agenda_remover, id_)
+    return await run_in_threadpool(sag.agenda_remover, id_)
 
 
 @agenda.post("/{id_}/executar", dependencies=[Depends(exigir_app)], status_code=202,
              summary="Começa a análise agora, em segundo plano (acompanhe por `executando` em GET /api/agenda)")
 async def agenda_executar(id_: str):
-    return await run_in_threadpool(s.agenda_executar, id_)
+    return await run_in_threadpool(sag.agenda_executar, id_)
 
 
 @agenda.post("/windows", dependencies=[Depends(exigir_app)], summary="Liga/desliga a execução com o app fechado")
 async def agenda_windows(pedido: PedidoWindows):
-    return await run_in_threadpool(s.agenda_windows_definir, pedido.instalar)
+    return await run_in_threadpool(sag.agenda_windows_definir, pedido.instalar)
 
 
 # ------------------------------------------------------------------ setups (backtest)

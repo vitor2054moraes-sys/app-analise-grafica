@@ -121,9 +121,7 @@ def test_script_do_windows_escapa_aspas_e_acentos():
 
 # ------------------------------------------------------------------ API
 def test_api_agenda_exige_cabecalho_do_app(pasta, monkeypatch, cli_admin):
-    from analisegrafica.api import servicos
-
-    monkeypatch.setattr(servicos.agenda_windows, "estado", lambda: {"disponivel": True, "instalado": False})
+    monkeypatch.setattr(agenda_windows, "estado", lambda: {"disponivel": True, "instalado": False})
     cli = cli_admin
     corpo = {"frequencia": "semanal", "ativos": ["NVDA"], "periodos": ["6m", "1a"], "dia_semana": 0, "hora": "18:30"}
     assert cli.post("/api/agenda", json=corpo).status_code == 403            # sem o cabeçalho: bloqueado

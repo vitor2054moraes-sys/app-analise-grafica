@@ -28,7 +28,7 @@ from ..acesso import auditoria, contas, politica
 from ..agenda import AgendaIlegivel, AgendaOcupada
 from ..dados.sec13f import SemIdentificacaoSEC
 from ..dados.valor_mercado import FonteIndisponivel
-from . import rotas, rotas_acesso, servicos, servicos_alertas, servicos_cripto
+from . import rotas, rotas_acesso, servicos, servicos_agenda, servicos_alertas, servicos_cripto
 from .papeis import papel
 from .protecao import CABECALHOS, CSP, SEM_CSP
 
@@ -68,7 +68,7 @@ def criar_app(aquecer: bool = True) -> FastAPI:
             except Exception:  # noqa: BLE001
                 log.exception("migração da agenda falhou (a antiga continua onde estava)")
             threading.Thread(target=servicos.aquecer, daemon=True, name="aquecimento").start()
-            servicos.RELOGIO.iniciar()  # agenda da análise gráfica enquanto o app está aberto
+            servicos_agenda.RELOGIO.iniciar()  # agenda da análise gráfica enquanto o app está aberto
             servicos_cripto.COLETOR.iniciar()  # cripto ao vivo: só lê moedas abertas nos últimos 30 min
             servicos.AQUECEDOR.iniciar()  # sessão 14: telas pesadas prontas antes de alguém abrir
             servicos_alertas.AVALIADOR.iniciar()  # sessão 16: alertas de média da carteira (só com regra ligada)
@@ -83,7 +83,7 @@ def criar_app(aquecer: bool = True) -> FastAPI:
             threading.Thread(target=rotina_backup, daemon=True, name="backup").start()
         yield
         parar_backup.set()
-        servicos.RELOGIO.parar.set()
+        servicos_agenda.RELOGIO.parar.set()
         servicos_cripto.COLETOR.parar.set()
         servicos.AQUECEDOR.parar.set()
         servicos_alertas.AVALIADOR.parar.set()

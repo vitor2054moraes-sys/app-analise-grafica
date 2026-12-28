@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
 
         from . import agenda
         agenda.migrar_pasta_antiga()   # sessão 22: a agenda saiu da pasta do projeto (OneDrive)
-        from .api import servicos
+        from .api import servicos_agenda
 
         if args.acao == "listar":
             for a in agenda.listar():
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"{', '.join(a['periodos'])} · próxima {a['proxima_execucao']}")
             return 0
         # roda sem janela (pythonw): registra num log o que fez
-        feitos = agenda.executar_pendentes(servicos._analisar_para_agenda, relatar=servicos._relatar_para_agenda)
+        feitos = agenda.executar_pendentes(servicos_agenda._analisar_para_agenda, relatar=servicos_agenda._relatar_para_agenda)
         feitos += _alertas_com_o_app_fechado()
         if feitos:
             agenda.PASTA.mkdir(parents=True, exist_ok=True)

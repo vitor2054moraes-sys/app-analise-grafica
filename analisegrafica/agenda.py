@@ -284,7 +284,7 @@ class _TravaArquivo:
 def executar(ag: dict, analisar, agora: datetime | None = None, relatar=None) -> dict:
     """Roda a análise gráfica do agendamento. `analisar(ticker, periodo) -> dict`
     (injetado: na produção é api.servicos.padroes; nos testes, um falso). Agendamento de CARTEIRA usa
-    `relatar(ag) -> (markdown, linha de resumo)` (na produção, api.servicos._relatar_para_agenda)."""
+    `relatar(ag) -> (markdown, linha de resumo)` (na produção, api.servicos_agenda._relatar_para_agenda)."""
     from .relatorio import bilhete_grafico
 
     agora = agora or datetime.now(FUSO)
