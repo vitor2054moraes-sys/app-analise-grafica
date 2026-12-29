@@ -8,6 +8,7 @@ import type {
   PedidoTeste, Periodo, Radar, Radar13F, Resumo, Risco, Setups, SituacaoSegundoFator, TipoBilhete, Usuario, ValorMercado, Backups,
   Varredura, Verificacao, AjudaRastreador, ResultadoRastreador, IntervaloRastreador, UniversoRastreador, TendenciaMacro, RastreadorSalvo, RastreadoresSalvos, AvisosRastreador, EstudoMedo,
 } from "./tipos";
+import { esquecerNoNavegador } from "../util/guardado";
 
 export class ErroApi extends Error {
   constructor(public status: number, mensagem: string) {
@@ -428,7 +429,17 @@ export function useAcesso() {
     }),
     aceitarAviso: useMutation({ mutationFn: () => enviar<{ usuario: Usuario }>("POST", "/api/conta/aviso"), onSuccess: atualizarEu }),
     perfil: useMutation({ mutationFn: (nome: string) => enviar<{ usuario: Usuario }>("PUT", "/api/conta", { nome }), onSuccess: atualizarEu }),
-    excluirConta: useMutation({ mutationFn: (senha: string) => enviar("POST", "/api/conta/excluir", { senha }), onSuccess: recomecar }),
+    // LGPD (29/12/2026): o que ficou só neste navegador sai junto com a conta. Os ids das carteiras são lidos ANTES, porque
+    // depois da exclusão a rota já não responde.
+    excluirConta: useMutation({
+      mutationFn: async (senha: string) => {
+        const ids = (qc.getQueryData<Carteiras>(["carteiras"]) ?? (await obter<Carteiras>("/api/carteiras").catch(() => null)))
+          ?.carteiras.map((c) => c.id) ?? [];
+        await enviar("POST", "/api/conta/excluir", { senha });
+        esquecerNoNavegador(ids);
+      },
+      onSuccess: recomecar,
+    }),
     // sessão 40: o confirmar NÃO atualiza a conta sozinho — a tela mostra os códigos e só depois chama concluir()
     totpIniciar: useMutation({
       mutationFn: (senha?: string) =>

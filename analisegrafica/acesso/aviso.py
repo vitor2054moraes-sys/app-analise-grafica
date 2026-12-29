@@ -50,6 +50,13 @@ para ELE MESMO e, SÓ se VOCÊ ligar e confirmar, os SEUS alertas no e-mail da S
     em cada aviso se e quando ele foi por e-mail; os avisos continuam com o prazo de 90 dias. Os alertas de uma pessoa
     NUNCA vão para o e-mail de outra.
 
+## O que fica só no seu navegador
+Algumas coisas nunca vão para o servidor: as **posições** da carteira (quantidade e preço pago), a **carteira simulada**, o
+**capital da Gestão de risco** e as escolhas do relatório da carteira. Elas ficam guardadas neste navegador, sem senha: num
+computador que outras pessoas usam, use um perfil do navegador só seu. Ao **excluir a sua conta**, o app as apaga deste
+navegador; noutro navegador em que você as tenha usado, apague os dados do site nele. O tema, o idioma e os ajustes da tela
+também ficam no navegador e não identificam você.
+
 ## Para quê (finalidade) e com que base legal
 Autenticar você, proteger o acesso e guardar as carteiras que você montou (LGPD art. 7º, V — execução do serviço que você usa — e IX —
 legítimo interesse na segurança); entregar ao administrador, por e-mail, os relatórios que ele mesmo agendou e os

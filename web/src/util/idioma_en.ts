@@ -604,4 +604,9 @@ export const EN: Record<string, string> = {
   "Juro real nos Estados Unidos": "Real rate in the United States",
   "juro de {juro} contra inflação de {inflacao}": "rate of {juro} against inflation of {inflacao}",
   "Há 1 ano": "A year ago",
+  // ---------------------------------------------------------------- entrada (29/12/2026)
+  "Não tem conta?": "No account?",
+  "Peça ao administrador: é ele quem cria.": "Ask the administrator, who creates them.",
+  "Esqueceu a senha?": "Forgot your password?",
+  "O administrador redefine. Depois de 5 tentativas erradas, espere 15 minutos.": "The administrator resets it. After 5 wrong tries, wait 15 minutes.",
 };

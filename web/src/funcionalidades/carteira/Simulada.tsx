@@ -5,13 +5,14 @@ import { useState, type FormEvent } from "react";
 import { useCarteira } from "../../api/cliente";
 import { AvisoFerramenta, Painel } from "../../componentes/base";
 import { data, moedaDe, num, precoEm, rotuloTicker } from "../../util/formato";
+import { chaveSimulada } from "../../util/guardado";
 import { tt, useIdioma } from "../../util/idioma";
 import { numero } from "./posicoes_conta";
 import {
   CAPITAL_MAXIMO, CUSTO_MAXIMO, caixa, executar, moedaSimulada, resumir, validaConta, type ContaSimulada, type ErroOrdem,
 } from "./simulada_conta";
 
-const chave = (cid: string) => `analisegrafica-simulada-v1:${cid}`;
+const chave = chaveSimulada;
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const MENSAGEM: Record<ErroOrdem, string> = {
   quantidade: tt("Escreva uma quantidade maior que zero."),

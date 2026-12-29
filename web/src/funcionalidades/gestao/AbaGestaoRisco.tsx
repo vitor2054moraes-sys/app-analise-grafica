@@ -7,12 +7,13 @@ import { useEventos, useGestaoRisco } from "../../api/cliente";
 import type { GestaoRisco } from "../../api/tipos";
 import { Chips, Painel } from "../../componentes/base";
 import { casasCambio, dinheiro, moedaDe, pct, preco, precoDe } from "../../util/formato";
+import { CHAVE_GESTAO_RISCO } from "../../util/guardado";
 
 type Lado = "compra" | "venda";
 // sessão 29: o capital em R$ (para ativos da B3) fica separado do capital em US$; sessão 30: e um capital para cada outra
 // moeda de cotação do câmbio (€, ¥…), em `outras`
 interface Config { capital: number; capital_brl: number; outras: Record<string, number>; risco: number; lado: Lado; stop: number; alvo: number }
-const CHAVE = "analisegrafica-gestao-risco";
+const CHAVE = CHAVE_GESTAO_RISCO;
 const PADRAO: Config = { capital: 10_000, capital_brl: 50_000, outras: {}, risco: 1, lado: "compra", stop: 1.5, alvo: 2 };
 const RISCOS = ["0.25", "0.5", "1", "2"] as const;
 const n2 = (x: number, c = 2) => x.toLocaleString("pt-BR", { maximumFractionDigits: c });

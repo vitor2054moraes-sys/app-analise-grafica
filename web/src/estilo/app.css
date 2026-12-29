@@ -39,9 +39,13 @@ button, input, select { font: inherit; color: inherit; }
 
 .botao {
   border: 1px solid var(--borda); background: var(--superficie); border-radius: 8px; padding: 6px 12px;
-  cursor: pointer; transition: background .12s;
+  cursor: pointer; transition: background .12s, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .botao:hover { background: var(--superficie-2); }
+/* o botão afunda um pouco no clique: mostra que ouviu (29/12/2026). Só nos botões de ação; abas, menu e chips não, que
+   são usados dezenas de vezes por dia e ficariam lentos. */
+.botao:active:not(:disabled) { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .botao:active:not(:disabled) { transform: none; } }
 .botao.primario { background: var(--marca); border-color: var(--marca); color: var(--marca-sobre); font-weight: 600; }
 .botao.primario:hover { filter: brightness(1.08); background: var(--marca); }
 .botao.fantasma { border-color: transparent; background: transparent; color: var(--tinta-2); }
@@ -270,7 +274,26 @@ table.dados tr.linha-sel td:first-child { box-shadow: inset 3px 0 0 var(--marca)
 .lista-config li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 
 /* ------------------------------------------------ acesso (sessão 06) */
-.entrada { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.entrada { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; position: relative; isolation: isolate; overflow: hidden; }
+/* o fundo da entrada (29/12/2026): o mar da apresentação, parado, com o tubarão e o peixe pequeno ao longe. As cores são as do mar
+   da apresentação (apresentacao.css), nos dois temas: o mar não muda com o tema, o cartão sim. No celular fica só atrás do
+   cartão; na tela larga o cartão vai para a direita e o lema aparece embaixo, à esquerda. */
+.entrada-arte { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background:
+    linear-gradient(104deg, transparent 22%, rgb(170 214 240 / .07) 27%, transparent 33%),
+    linear-gradient(78deg, transparent 48%, rgb(170 214 240 / .06) 53%, transparent 60%),
+    radial-gradient(70% 55% at 76% -8%, rgb(120 196 232 / .5), transparent 70%),
+    linear-gradient(180deg, #3f87b4 0%, #155a8c 18%, #0b3a66 42%, #062448 66%, #031329 86%, #020a17 100%); }
+.entrada-arte__peixes { position: absolute; left: -6%; top: 38%; width: min(78vw, 980px); height: auto; }
+.entrada-arte__tubarao, .entrada-arte__analisegrafica { fill: #031a33; fill-opacity: .62; }
+.entrada-lema { display: none; margin: 0; max-width: 14ch; font-size: clamp(34px, 4vw, 52px); line-height: 1.05; font-weight: 650;
+  letter-spacing: -0.02em; color: #f1f6fa; }
+@media (min-width: 960px) {
+  .entrada { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; padding: 40px clamp(32px, 6vw, 96px); }
+  .entrada-lema { display: block; align-self: end; justify-self: start; padding-bottom: 8px; }
+}
+.entrada-ajuda { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--tinta-2); }
+.entrada-ajuda strong { color: var(--tinta); font-weight: 600; }
 .cartao-entrada { width: min(460px, 100%); background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio);
   box-shadow: var(--sombra); padding: 28px; }
 .cartao-entrada h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -0.01em; }

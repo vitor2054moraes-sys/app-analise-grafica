@@ -9,10 +9,11 @@ import { useCarteira } from "../../api/cliente";
 import type { ItemCarteira } from "../../api/tipos";
 import { Painel } from "../../componentes/base";
 import { data, dinheiro, moedaDe, precoEm, type Moeda } from "../../util/formato";
+import { chavePosicoes } from "../../util/guardado";
 import { lerXlsx, operacoesDaB3, type Importacao } from "./importar_b3";
 import { calcular, numero, porMes, porMoeda, valida, type Operacao } from "./posicoes_conta";
 
-const chave = (cid: string) => `analisegrafica-posicoes-v1:${cid}`;
+const chave = chavePosicoes;
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");   // AAAA-MM-DD no fuso de quem usa (não em UTC)
 
 function ler(cid: string): Operacao[] {

@@ -6,6 +6,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ErroApiDetalhado, useAcesso, usePrivacidade } from "../../api/cliente";
 import type { Usuario } from "../../api/tipos";
 import { useIdioma } from "../../util/idioma";
+import { SEGUIDOR, TUBARAO } from "../apresentacao/formas";
 import { SegundoFatorObrigatorio } from "./SegundoFator";
 
 /** Sessão 40: quem entrou com um código de recuperação vê, já dentro do app, quantos restam (só nesta aba). */
@@ -20,9 +21,26 @@ export function Logo({ tamanho = 28 }: { tamanho?: number }) {
   );
 }
 
+/** O fundo da entrada (29/12/2026, pedido do adm: "uma imagem que tenha relação com o produto"): o mar da apresentação,
+ *  parado. O tubarão (o capital grande) e o peixe pequeno que o segue, com as formas de apresentacao/formas.ts, sem WebGL, sem
+ *  arquivo e sem rede (CSP). É enfeite: o leitor de tela não o vê. */
+function ArteEntrada() {
+  return (
+    <div className="entrada-arte" aria-hidden>
+      <svg className="entrada-arte__peixes" viewBox="0 0 1024 512" focusable="false">
+        <path d={TUBARAO} className="entrada-arte__tubarao" />
+        <path d={SEGUIDOR} className="entrada-arte__analisegrafica" />
+      </svg>
+    </div>
+  );
+}
+
 export function Cartao({ titulo, subtitulo, children }: { titulo: string; subtitulo?: ReactNode; children: ReactNode }) {
+  const { t } = useIdioma();
   return (
     <main className="entrada">
+      <ArteEntrada />
+      <p className="entrada-lema">{t("Siga o capital grande")}</p>
       <section className="cartao-entrada" aria-labelledby="titulo-entrada">
         <div className="marca" style={{ marginBottom: 18 }}><Logo />
           <div>Análise Gráfica<small>rastreador de capital</small></div>
@@ -112,7 +130,7 @@ function Login() {
     });
   };
   return (
-    <Cartao titulo="Entrar" subtitulo="Acesso restrito. Contas de clientes são criadas pelo administrador.">
+    <Cartao titulo={t("Entrar")}>
       <form className="form-entrada" onSubmit={enviar}>
         <label className="campo">E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus maxLength={254} /></label>
         <label className="campo">Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required maxLength={256} /></label>
@@ -127,8 +145,12 @@ function Login() {
         <button className="botao primario" type="submit" disabled={entrar.isPending}>{entrar.isPending ? "Entrando…" : "Entrar"}</button>
         {erro && !(precisaTotp && !codigo) && <div className="erro" role="alert">{erro.message}</div>}
         {precisaTotp && !codigo && <div className="aviso-linha" role="status">{t("Digite o código de 6 dígitos do seu aplicativo autenticador (ou um código de recuperação).")}</div>}
-        <p className="pequeno apagado">Esqueceu a senha? Peça ao administrador para redefinir (você recebe uma senha provisória).
-          Após 5 tentativas erradas a conta fica bloqueada por 15 minutos.</p>
+        {/* compacto (29/12/2026): as duas perguntas de quem não entra, uma linha cada; não há cadastro aberto, a conta é
+            criada pelo administrador */}
+        <ul className="entrada-ajuda">
+          <li><strong>{t("Não tem conta?")}</strong> {t("Peça ao administrador: é ele quem cria.")}</li>
+          <li><strong>{t("Esqueceu a senha?")}</strong> {t("O administrador redefine. Depois de 5 tentativas erradas, espere 15 minutos.")}</li>
+        </ul>
         <AvisoPrivacidade />
       </form>
     </Cartao>

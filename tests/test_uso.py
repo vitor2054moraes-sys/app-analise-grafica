@@ -82,10 +82,49 @@ def test_pre_aquecimento_segue_mesmo_com_fonte_fora(monkeypatch):
     monkeypatch.setattr(servicos.ac_carteira, "todos_os_tickers", lambda: ["NVDA"])
     monkeypatch.setattr(servicos.catalogo, "cotacoes", lambda ts: {})
     monkeypatch.setattr(sc.COLETOR, "_abertas", lambda: [])
+    monkeypatch.setattr(servicos, "_aquecer_ativo", lambda t: [])
     r = servicos.aquecer_uma_vez()
     assert r["valor_criptos"] == "RuntimeError" and r["valor_acoes"] == "ok" and r["carteiras"] == "ok"
     assert feitos == list(servicos.TIPOS_VALOR)                  # a falha das criptos não parou os outros tipos
     assert "b3" not in feitos and r["categoria_b3"] == "ok"       # sessão 29: a B3 tem lista, ainda não Valor de mercado
+
+
+def test_pre_aquecimento_deixa_pronta_a_pagina_dos_ativos_da_carteira(monkeypatch):
+    """Sessão 58: o primeiro clique num ativo da carteira sai da memória. Uma vez por hora, com teto, e um painel fora
+    não impede os outros."""
+    from analisegrafica.api import servicos_cripto as sc, servicos_medo as smd
+
+    pedidos = []
+
+    def anotar(nome, falha=False):
+        def f(t, *args):
+            pedidos.append((nome, t, args))
+            if falha and t == "BTC-USD":
+                raise ValueError("sem volume")
+        return f
+
+    for nome in ("valor_mercado", "categoria"):
+        monkeypatch.setattr(servicos, nome, lambda *a: None)
+    monkeypatch.setattr(servicos.catalogo, "cotacoes", lambda ts: {})
+    monkeypatch.setattr(sc.COLETOR, "_abertas", lambda: [])
+    monkeypatch.setattr(servicos.ac_carteira, "todos_os_tickers", lambda: ["AAPL", "BTC-USD", "NVDA"])
+    for nome in ("resumo", "capital", "risco", "eventos", "squeeze"):
+        monkeypatch.setattr(servicos, nome, anotar(nome, falha=nome == "capital"))
+    monkeypatch.setattr(smd, "medo", anotar("medo"))
+    monkeypatch.setattr(servicos, "AQUECER_ATIVOS_MAX", 2)
+    monkeypatch.setattr(servicos, "_ativos_aquecidos_em", 0.0)
+
+    r = servicos.aquecer_uma_vez(agora=10_000.0)
+    assert r["ativo_AAPL"] == "ok" and r["ativo_BTC-USD"] == "capital ValueError"
+    assert "ativo_NVDA" not in r                                       # o teto
+    assert {n for n, t, _ in pedidos if t == "BTC-USD"} == {"resumo", "capital", "risco", "eventos", "medo", "squeeze"}
+    assert ("risco", "AAPL", ("1a",)) in pedidos                       # o período que a tela abre
+
+    pedidos.clear()
+    r = servicos.aquecer_uma_vez(agora=10_000.0 + 30 * 60)            # meia hora depois: os ativos esperam
+    assert pedidos == [] and not any(k.startswith("ativo_") for k in r)
+    r = servicos.aquecer_uma_vez(agora=10_000.0 + 61 * 60)            # passou a hora: de novo
+    assert r["ativo_AAPL"] == "ok"
 
 
 def test_respostas_grandes_vem_comprimidas(cli):

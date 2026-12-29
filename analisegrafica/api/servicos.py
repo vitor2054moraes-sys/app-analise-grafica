@@ -1391,12 +1391,36 @@ def aquecer() -> None:
 # ------------------------------------------------------------------ pré-aquecimento periódico (sessão 14)
 AQUECER_MIN = 10          # uma volta a cada 10 min enquanto o app está aberto
 AQUECER_SE_USADO_H = 3    # depois da primeira volta, só trabalha se alguém usou o app nas últimas 3 h
+# Sessão 58 (relato do adm: "muito lerdinho" no clique): a página de um ativo ainda não visto levava de 1,5 a 4 s por
+# painel, e até 11 s no cabeçalho; vista uma vez, sai da memória em menos de 0,1 s. Os ativos das carteiras são os que
+# ele mais abre, então ficam prontos. Uma vez por hora basta: a memória serve o valor velho na hora por 2 a 6 h
+# (`memo_ttl`, `velho_max`) e atualiza por trás. O teto segura os pedidos ao Yahoo, que já recusou downloads em excesso.
+AQUECER_ATIVOS_MIN = 60
+AQUECER_ATIVOS_MAX = 20
+_ativos_aquecidos_em = 0.0
 
 
-def aquecer_uma_vez() -> dict:
+def _aquecer_ativo(t: str) -> list[str]:
+    """O que a página de um ativo pede ao abrir (o cabeçalho e os painéis da primeira tela, o risco no período padrão
+    dela, 1 ano). Devolve o que falhou: um painel fora não impede os outros."""
+    from . import servicos_medo as smd   # aqui dentro: servicos_medo importa este módulo
+
+    falhas = []
+    for nome, f, args in (("resumo", resumo, (t,)), ("capital", capital, (t,)), ("risco", risco, (t, "1a")),
+                          ("eventos", eventos, (t,)), ("medo", smd.medo, (t,)), ("squeeze", squeeze, (t,))):
+        try:
+            f(*args)
+        except Exception as e:  # noqa: BLE001 — cripto sem volume, fonte fora: a tela mostra o motivo quando abrir
+            falhas.append(f"{nome} {type(e).__name__}")
+    return falhas
+
+
+def aquecer_uma_vez(agora: float | None = None) -> dict:
     """Deixa prontas as telas mais pesadas, para ninguém esperar download: Valor de mercado (1 dia, 5 tipos),
     cotações de todas as carteiras e dos tipos do topo e, se a Cripto ao vivo foi aberta há pouco, os históricos das
-    moedas abertas. Com o "serve o velho e atualiza por trás", chamar aqui basta para disparar a atualização."""
+    moedas abertas. Uma vez por hora, também a página de cada ativo das carteiras (até `AQUECER_ATIVOS_MAX`).
+    Com o "serve o velho e atualiza por trás", chamar aqui basta para disparar a atualização."""
+    global _ativos_aquecidos_em
     from . import servicos_cripto as sc   # aqui dentro: servicos_cripto importa este módulo
 
     feito: dict[str, str] = {}
@@ -1413,6 +1437,17 @@ def aquecer_uma_vez() -> dict:
     passo("carteiras", lambda: catalogo.cotacoes(ac_carteira.todos_os_tickers()) if ac_carteira.todos_os_tickers() else None)
     for tipo in catalogo.TIPOS:
         passo(f"categoria_{tipo}", categoria, tipo)
+    agora = time.time() if agora is None else agora
+    if agora - _ativos_aquecidos_em >= AQUECER_ATIVOS_MIN * 60:
+        _ativos_aquecidos_em = agora
+        try:
+            tickers = ac_carteira.todos_os_tickers()[:AQUECER_ATIVOS_MAX]
+        except Exception as e:  # noqa: BLE001 — banco travado não para o resto da volta
+            feito["ativos"] = type(e).__name__
+            tickers = []
+        for t in tickers:
+            falhas = _aquecer_ativo(t)
+            feito[f"ativo_{t}"] = "ok" if not falhas else ", ".join(falhas)
     abertas = sc.COLETOR._abertas()
     if abertas:
         passo("cripto_lista", sc.lista)

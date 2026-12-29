@@ -21,6 +21,8 @@ falam com ele diretamente.
 | Registro de segurança (data/hora, evento, id aleatório da conta, IP local) | idem | segurança, apuração de incidentes | IX e II (obrigação de segurança, art. 46) | idem | **180 dias** (apagado automaticamente) |
 | Nome e e-mail para a SEC (`SEC_USER_AGENT`) | admin | identificação exigida pela SEC para baixar 13F | V (autorizado pelo próprio titular em 15/11/2026) | `%LOCALAPPDATA%\AnaliseGrafica\.env` | até o admin remover |
 
+**Só no navegador de quem usa (nunca no servidor):** posições da carteira (quantidade, preço pago), carteira simulada, capital da Gestão de risco e escolhas do relatório da carteira (`web/src/util/guardado.ts`). "Excluir minha conta" apaga essas chaves do navegador em que a exclusão foi feita (29/12/2026, `testes/guardado.test.mjs`); o aviso `2026-12-29` diz isso ao titular.
+
 **Não há**: dados sensíveis (art. 5º II), dados de crianças, perfilamento, marketing, venda ou
 compartilhamento com terceiros. Os dados de conta não saem do computador.
 

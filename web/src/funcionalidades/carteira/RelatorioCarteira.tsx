@@ -6,6 +6,7 @@ import { useConfigLocal, useMutacoesAgenda, useRelatorioCarteira } from "../../a
 import type { ComparaRelatorio, CondicaoAtivo, EstudoCondicao, RelatorioCarteira as Rel } from "../../api/tipos";
 import { Chips, Estado, Painel } from "../../componentes/base";
 import { pct, preco } from "../../util/formato";
+import { chaveRelatorio } from "../../util/guardado";
 
 // a ordem dos chips; `padrao` = já escolhida quando a pessoa ainda não escolheu (igual a relatorio_carteira.PADRAO)
 const PRONTAS = [
@@ -33,7 +34,7 @@ const PADRAO: Escolha = { comparar: "semana", condicoes: PRONTAS.filter((p) => p
 
 function lerEscolha(cid: string): Escolha {
   try {
-    const x = JSON.parse(localStorage.getItem(`analisegrafica-relatorio-${cid}`) ?? "null");
+    const x = JSON.parse(localStorage.getItem(chaveRelatorio(cid)) ?? "null");
     if (!(x && Array.isArray(x.condicoes) && Array.isArray(x.regras) && COMPARAR.includes(x.comparar))) return PADRAO;
     if ((x.v ?? 1) < VERSAO_ESCOLHA) {
       const ordem = PRONTAS.map((p) => p.id);
@@ -192,7 +193,7 @@ function Agendar({ cid, esc }: { cid: string; esc: Escolha }) {
 export function RelatorioCarteira({ cid, abrir, admin = false }: { cid: string; abrir: (t: string) => void; admin?: boolean }) {
   const [esc, setEsc] = useState<Escolha>(() => lerEscolha(cid));
   const [nova, setNova] = useState("");
-  useEffect(() => { try { localStorage.setItem(`analisegrafica-relatorio-${cid}`, JSON.stringify(esc)); } catch { /* sem armazenamento */ } }, [cid, esc]);
+  useEffect(() => { try { localStorage.setItem(chaveRelatorio(cid), JSON.stringify(esc)); } catch { /* sem armazenamento */ } }, [cid, esc]);
   const q = useRelatorioCarteira(cid, esc.comparar, esc.condicoes, esc.regras);
   const params = new URLSearchParams({ comparar: esc.comparar, condicoes: esc.condicoes.join(",") });
   esc.regras.forEach((x) => params.append("regra", x));
